@@ -1,0 +1,19 @@
+{
+  "name": "gadap-studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "GADAP Studio — Orquestração Editorial e Publicações Multi-Marca",
+  "packageManager": "pnpm@10.1.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "check:ux": "python scripts/check_ux_writing.py",
+    "check:secrets": "python scripts/check_secrets.py",
+    "check:governance": "python scripts/check_secrets.py && python scripts/check_ux_writing.py",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "pnpm -r --if-present build"
+  }
+}
