@@ -12,6 +12,7 @@
     "check:ux": "python scripts/check_ux_writing.py",
     "check:secrets": "python scripts/check_secrets.py",
     "check:governance": "python scripts/check_secrets.py && python scripts/check_ux_writing.py",
+    "test:supabase:static": "python supabase/tests/test_migrations_static.py",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "build": "pnpm -r --if-present build"
