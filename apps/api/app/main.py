@@ -46,7 +46,7 @@ def create_app(
     )
     resolved_revoker: SessionRevoker = session_revoker or (
         SupabaseAdminSessionRevoker(resolved_settings)
-        if resolved_settings.supabase_url and resolved_settings.supabase_service_role_key
+        if resolved_settings.supabase_url and resolved_settings.effective_supabase_secret_key
         else InMemorySessionRevoker()
     )
 

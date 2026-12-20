@@ -77,11 +77,12 @@ class SupabaseAdminSessionRevoker(SessionRevoker):
             brand_profile_id=brand_profile_id,
         )
         external_revoked = False
+        secret_key = self.settings.effective_supabase_secret_key
         if (
             scope == "USER"
             and user_id is not None
             and self.settings.supabase_url
-            and self.settings.supabase_service_role_key
+            and secret_key
         ):
             own_client = self._http_client is None
             client = self._http_client or httpx.Client()
@@ -89,8 +90,8 @@ class SupabaseAdminSessionRevoker(SessionRevoker):
                 base = self.settings.supabase_url.rstrip("/")
                 url = f"{base}/auth/v1/admin/users/{user_id}/logout"
                 headers = {
-                    "apikey": self.settings.supabase_service_role_key,
-                    "Authorization": f"Bearer {self.settings.supabase_service_role_key}",
+                    "apikey": secret_key,
+                    "Authorization": f"Bearer {secret_key}",
                 }
                 resp = client.post(url, headers=headers, timeout=10.0)
                 external_revoked = resp.status_code < 300

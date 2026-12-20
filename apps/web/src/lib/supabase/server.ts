@@ -4,13 +4,15 @@ import { cookies } from "next/headers";
 
 export async function createSupabaseServerClient(): Promise<SupabaseClient | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) {
+  const publicKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !publicKey) {
     return null;
   }
 
   const cookieStore = await cookies();
-  return createServerClient(url, anonKey, {
+  return createServerClient(url, publicKey, {
     global: {
       // Multi-brand SSR must never reuse stale cached responses
       fetch: (input: RequestInfo | URL, init?: RequestInit) =>

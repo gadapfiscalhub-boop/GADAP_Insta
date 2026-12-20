@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Literal
 from uuid import UUID
 
@@ -91,25 +92,55 @@ def get_repository(request: Request) -> PlatformRepository:
     return request.app.state.repo
 
 
+ASYMMETRIC_JWT_ALGS = frozenset({"ES256", "RS256", "EdDSA"})
+
+
+@lru_cache(maxsize=8)
+def _get_jwk_client(jwks_url: str) -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(jwks_url, cache_keys=True)
+
+
 def decode_supabase_jwt(token: str, settings: Settings) -> dict[str, Any]:
-    if not settings.supabase_jwt_secret:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=msg.AUTH_INVALID_TOKEN,
-        )
     try:
-        claims: dict[str, Any] = jwt.decode(
-            token,
-            settings.supabase_jwt_secret,
-            algorithms=["HS256"],
-            options={"require": ["sub", "exp"]},
-        )
+        header = jwt.get_unverified_header(token)
     except jwt.PyJWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=msg.AUTH_INVALID_TOKEN,
         ) from exc
-    return claims
+
+    alg = str(header.get("alg", ""))
+    jwks_url = settings.effective_supabase_jwks_url
+
+    try:
+        if alg in ASYMMETRIC_JWT_ALGS and jwks_url:
+            signing_key = _get_jwk_client(jwks_url).get_signing_key_from_jwt(token)
+            claims: dict[str, Any] = jwt.decode(
+                token,
+                signing_key.key,
+                algorithms=[alg],
+                options={"require": ["sub", "exp"], "verify_aud": False},
+            )
+            return claims
+
+        if alg == "HS256" and settings.supabase_jwt_secret:
+            claims = jwt.decode(
+                token,
+                settings.supabase_jwt_secret,
+                algorithms=["HS256"],
+                options={"require": ["sub", "exp"], "verify_aud": False},
+            )
+            return claims
+    except jwt.PyJWTError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=msg.AUTH_INVALID_TOKEN,
+        ) from exc
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail=msg.AUTH_INVALID_TOKEN,
+    )
 
 
 def record_forbidden_audit(

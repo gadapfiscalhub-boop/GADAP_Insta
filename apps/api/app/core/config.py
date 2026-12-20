@@ -28,9 +28,12 @@ class Settings(BaseSettings):
     api_base_url: str = "http://localhost:8000"
 
     supabase_url: str = ""
+    supabase_publishable_key: str = ""
     supabase_anon_key: str = ""
+    supabase_secret_key: str = ""
     supabase_service_role_key: str = ""
     supabase_jwt_secret: str = ""
+    supabase_jwks_url: str = ""
     database_url: str = ""
 
     email_transport: EmailTransportDriver = "smtp_tls"
@@ -68,6 +71,22 @@ class Settings(BaseSettings):
     public_api_cache_ttl_seconds: int = 86400
 
     cors_origins: str = "http://localhost:3000"
+
+    @property
+    def effective_supabase_public_key(self) -> str:
+        return self.supabase_publishable_key or self.supabase_anon_key
+
+    @property
+    def effective_supabase_secret_key(self) -> str:
+        return self.supabase_secret_key or self.supabase_service_role_key
+
+    @property
+    def effective_supabase_jwks_url(self) -> str:
+        if self.supabase_jwks_url.strip():
+            return self.supabase_jwks_url.strip()
+        if self.supabase_url.strip():
+            return f"{self.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
+        return ""
 
     @property
     def is_production(self) -> bool:

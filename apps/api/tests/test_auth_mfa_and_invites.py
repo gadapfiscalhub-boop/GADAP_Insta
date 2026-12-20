@@ -188,3 +188,43 @@ def test_invite_revoked_and_expired_rejected(
     )
     ttl = reset_invite["expires_at"] - datetime.now(UTC)
     assert timedelta(minutes=25) <= ttl <= timedelta(minutes=31)
+
+
+def test_decode_supabase_jwt_supports_es256_jwks(seeded: dict[str, UUID]) -> None:
+    import time
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    import jwt
+    from app.core.config import Settings
+    from app.core.security import decode_supabase_jwt
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    public_key = private_key.public_key()
+    now = int(time.time())
+    token = jwt.encode(
+        {
+            "sub": str(seeded["super_admin"]),
+            "aal": "aal2",
+            "aud": "authenticated",
+            "iat": now,
+            "exp": now + 3600,
+        },
+        private_key,
+        algorithm="ES256",
+        headers={"kid": "test-es256-kid"},
+    )
+
+    settings = Settings(
+        supabase_url="https://example.supabase.co",
+        supabase_jwks_url="https://example.supabase.co/auth/v1/.well-known/jwks.json",
+    )
+    fake_client = SimpleNamespace(
+        get_signing_key_from_jwt=lambda _tok: SimpleNamespace(key=public_key)
+    )
+    with patch("app.core.security._get_jwk_client", return_value=fake_client):
+        claims = decode_supabase_jwt(token, settings)
+
+    assert claims["sub"] == str(seeded["super_admin"])
+    assert claims["aal"] == "aal2"

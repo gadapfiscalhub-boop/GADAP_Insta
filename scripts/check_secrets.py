@@ -77,6 +77,10 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(r"(?i)SUPABASE_SERVICE_ROLE_KEY\s*[:=]\s*['\"]?[A-Za-z0-9._-]{20,}"),
     ),
     (
+        "hardcoded Supabase secret key",
+        re.compile(r"\bsb_secret_[A-Za-z0-9_-]{16,}\b"),
+    ),
+    (
         "hardcoded SMTP/API password or secret",
         re.compile(
             r"(?i)\b(?:SMTP_APP_PASSWORD|META_APP_SECRET|R2_SECRET_ACCESS_KEY|MS_GRAPH_CLIENT_SECRET|EMAIL_API_KEY)"
@@ -131,10 +135,19 @@ def run_self_test() -> int:
     fake_jwt = "eyJ" + "hbGciOiJIUzI1NiJ9" + "." + "eyJzdWIiOiIxMjM0NTY3ODkwIn0" + "." + "signatureValue12345"
     fake_aws = "AKIA" + "0123456789ABCDEF"
     fake_srk = "SUPABASE_SERVICE_ROLE_KEY=" + "syntheticServiceRoleKey123456"
+    fake_sb_secret = "sb_" + "secret_" + "syntheticSecretKeyValue1234"
     fake_smtp = 'SMTP_APP_PASSWORD = "' + "syntheticPass1234" + '"'
     fake_pwd_transit = "senha_temporaria = 'abc'"
 
-    bad_samples = (fake_priv, fake_jwt, fake_aws, fake_srk, fake_smtp, fake_pwd_transit)
+    bad_samples = (
+        fake_priv,
+        fake_jwt,
+        fake_aws,
+        fake_srk,
+        fake_sb_secret,
+        fake_smtp,
+        fake_pwd_transit,
+    )
     for sample in bad_samples:
         if not scan_text(sample, "self-test"):
             print(f"[FAIL] self-test missed secret sample starting with {sample[:12]!r}", file=sys.stderr)
