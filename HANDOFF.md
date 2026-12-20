@@ -31,6 +31,8 @@ Resumo vivo de retomada do projeto. Atualize este arquivo ao final de cada fase 
 
 ## Alterações desta Entrega
 
+- `package.json` & `pnpm-lock.yaml` — instalado CLI oficial da Cloudflare **`cf` (`^1.2.0`)** como `devDependency` na raiz do workspace, com scripts `pnpm cf` e `pnpm cf:whoami`.
+- `AGENTS.md` — documentado uso oficial do CLI `cf` (sem Wrangler neste repositório).
 - `.env.example` — documentadas as chaves modernas `publishable`/`secret`/`JWKS`.
 - `scripts/check_secrets.py` — adicionada detecção de `sb_secret_*` em arquivos rastreados/do repositório (com teste em `--self-test`).
 - `apps/api/app/core/config.py` — adicionados `supabase_publishable_key`, `supabase_secret_key`, `supabase_jwks_url` e properties `effective_supabase_*`.

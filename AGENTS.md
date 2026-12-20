@@ -68,6 +68,10 @@ pnpm run check:ux
 pnpm run lint
 pnpm run typecheck
 pnpm run build
+
+# Cloudflare CLI oficial (`cf` — não usar Wrangler neste repositório)
+pnpm run cf -- --version
+pnpm run cf:whoami
 ```
 
 ## 5. Disciplina de Entrega
