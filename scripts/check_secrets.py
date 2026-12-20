@@ -10,6 +10,7 @@ Verifies:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -176,16 +177,19 @@ def main() -> int:
     findings.extend(check_tracked_env_files())
 
     files_scanned = 0
-    for path in sorted(ROOT.rglob("*")):
-        if not path.is_file() or should_skip(path):
-            continue
-        files_scanned += 1
-        rel = path.relative_to(ROOT).as_posix()
-        try:
-            content = path.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            continue
-        findings.extend(scan_text(content, rel))
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        for filename in sorted(filenames):
+            path = Path(dirpath) / filename
+            if should_skip(path):
+                continue
+            files_scanned += 1
+            rel = path.relative_to(ROOT).as_posix()
+            try:
+                content = path.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            findings.extend(scan_text(content, rel))
 
     if findings:
         print("[FAIL] Secret / password-in-transit violations found:", file=sys.stderr)

@@ -15,6 +15,7 @@
     "test:supabase:static": "python supabase/tests/test_migrations_static.py",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
     "build": "pnpm -r --if-present build"
   }
 }

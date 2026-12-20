@@ -1,0 +1,81 @@
+"""FastAPI application factory for GADAP Studio."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import Settings
+from app.core.logging_sanitizer import SafeAccessLogMiddleware
+from app.core.repository import InMemoryPlatformRepository, PlatformRepository
+from app.modules.auth.router import router as auth_router
+from app.modules.brands.router import router as brands_router
+from app.modules.email_hub.router import router as email_hub_router
+from app.modules.email_hub.service import EmailHubService, seed_builtin_templates
+from app.modules.email_hub.transport import EmailTransportAdapter, build_email_transport
+from app.modules.platform_admin.router import router as platform_admin_router
+from app.modules.platform_admin.session_revoker import (
+    InMemorySessionRevoker,
+    SessionRevoker,
+    SupabaseAdminSessionRevoker,
+)
+
+
+def create_app(
+    *,
+    settings: Settings | None = None,
+    repo: PlatformRepository | None = None,
+    email_transport: EmailTransportAdapter | None = None,
+    session_revoker: SessionRevoker | None = None,
+) -> FastAPI:
+    resolved_settings = settings or Settings()
+    resolved_repo: PlatformRepository = repo or InMemoryPlatformRepository()
+    seed_builtin_templates(resolved_repo)
+
+    resolved_transport = email_transport or build_email_transport(resolved_settings)
+    resolved_email_hub = EmailHubService(
+        settings=resolved_settings,
+        repo=resolved_repo,
+        transport=resolved_transport,
+    )
+    resolved_revoker: SessionRevoker = session_revoker or (
+        SupabaseAdminSessionRevoker(resolved_settings)
+        if resolved_settings.supabase_url and resolved_settings.supabase_service_role_key
+        else InMemorySessionRevoker()
+    )
+
+    app = FastAPI(
+        title="GADAP Studio API",
+        version="0.2.0",
+        docs_url="/docs" if not resolved_settings.is_production else None,
+        redoc_url=None,
+    )
+
+    app.state.settings = resolved_settings
+    app.state.repo = resolved_repo
+    app.state.email_hub = resolved_email_hub
+    app.state.session_revoker = resolved_revoker
+
+    app.add_middleware(SafeAccessLogMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["X-MFA-Setup-Required"],
+    )
+
+    @app.get("/health", tags=["system"])
+    def health() -> dict[str, str]:
+        return {"status": "ok", "app_env": resolved_settings.app_env}
+
+    app.include_router(auth_router)
+    app.include_router(brands_router)
+    app.include_router(platform_admin_router)
+    app.include_router(email_hub_router)
+
+    return app
+
+
+app = create_app()
