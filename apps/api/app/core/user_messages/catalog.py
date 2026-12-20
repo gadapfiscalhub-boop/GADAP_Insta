@@ -74,3 +74,28 @@ EMAIL_SUPPRESSED = (
 EMAIL_DELIVERY_FAILED = (
     "Não foi possível concluir o envio do e-mail agora. Tente novamente mais tarde."
 )
+
+TIMEZONE_INVALID = "Informe um fuso horário IANA válido (ex.: America/Sao_Paulo)."
+PRICING_RULE_INVALID = "Informe um valor unitário válido e uma data de vigência."
+BUDGET_CAP_EXCEEDED = "Limite mensal da marca atingiu 100%. Solicite ajuste à direção."
+BUDGET_CAP_80_TITLE = "Limite mensal da marca atingiu 80%"
+BUDGET_CAP_100_TITLE = "Limite mensal da marca atingiu 100%"
+LGPD_CONSENT_RECORDED = "Consentimento de imagem/voz registrado com sucesso."
+LGPD_SUBJECT_NOT_FOUND = "Titular não encontrado nesta marca."
+INTEGRATION_READ_ONLY_REQUIRED = (
+    "Conectores Google Drive e OneDrive operam exclusivamente em modo somente leitura."
+)
+INTEGRATION_FOLDER_REQUIRED = (
+    "Informe o identificador da pasta da marca para restringir o acesso somente leitura."
+)
+INTEGRATION_NOT_FOUND = "Integração não encontrada para esta marca."
+R2_TTL_OUT_OF_RANGE = "O prazo de validade do link temporário deve ficar entre 5 e 15 minutos."
+R2_CROSS_BRAND_KEY_DENIED = (
+    "Acesso bloqueado: o arquivo solicitado não pertence à marca ativa."
+)
+BRAND_ALREADY_OFFBOARDED = "Esta marca já passou pelo processo de encerramento."
+PUBLIC_API_DEGRADED_TITLE = "Instabilidade em consulta pública gratuita"
+CLIENT_PORTAL_FORBIDDEN = "Esta operação é restrita à equipe interna da operação."
+PUBLIC_CNPJ_INVALID = "Informe um CNPJ válido com 14 caracteres alfanuméricos sem pontuação."
+PUBLIC_CEP_INVALID = "Informe um CEP válido com 8 dígitos."
+PUBLIC_UF_INVALID = "Informe uma UF válida com 2 letras."

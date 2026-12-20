@@ -52,6 +52,21 @@ class Settings(BaseSettings):
     email_api_provider: str = ""
     email_api_key: str = ""
 
+    # Cloudflare R2 (TTL strictly 5-15 min: 300-900 seconds)
+    r2_account_id: str = ""
+    r2_bucket_name: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    r2_endpoint: str = ""
+    r2_presigned_url_ttl_seconds: int = 600
+
+    # Server-side Fernet vault key for optional OAuth tokens (Drive/OneDrive/Meta)
+    token_encryption_key: str = ""
+
+    # Public APIs caching & proactive health alerts
+    public_api_failure_alert_threshold: int = 3
+    public_api_cache_ttl_seconds: int = 86400
+
     cors_origins: str = "http://localhost:3000"
 
     @property

@@ -94,3 +94,33 @@ export const SECURITY_COPY = {
     "Esta ação invalida imediatamente as sessões ativas do escopo selecionado. Os usuários precisarão autenticar novamente.",
   killSwitchConfirmLabel: "Confirmar encerramento de sessões",
 } as const;
+
+export const CLIENTS_BRANDS_COPY = {
+  pageTitle: "Clientes & Marcas",
+  pageSubtitle:
+    "Pré-cadastro por ramo, limites mensais, tabela de preços, consentimento LGPD, arquivos, conectores e encerramento limpo.",
+  presetLabel: "Pré-cadastro sugerido por ramo",
+  timezoneLabel: "Fuso horário IANA da marca",
+  twoPersonReviewLabel: "Revisão por duas pessoas distintas",
+  twoPersonReviewHint:
+    "Quando ativado, o aprovador final deve ser diferente do revisor editorial.",
+  budgetCapTitle: "Limite mensal da marca",
+  budgetCapAlert80: "Limite mensal da marca atingiu 80%.",
+  budgetCapAlert100: "Limite mensal da marca atingiu 100%.",
+  manualFallbackNotice:
+    "Consulta automática indisponível no momento. Preencha os campos manualmente para continuar.",
+  lgpdTitle: "Aceite LGPD de Imagem e Voz",
+  lgpdPreservationNotice:
+    "Exportações e anonimizações atuam apenas sobre dados pessoais editáveis, preservando integralmente o Histórico de Auditoria e os extratos fechados.",
+  pricingTitle: "Tabela de Preços da Marca",
+  pricingSnapshotNotice:
+    "Reajustes valem apenas para novos fechamentos e nunca recalculam extratos consolidados.",
+  uploadsTitle: "Upload Direto Seguro",
+  integrationsTitle: "Conectores de Pasta (Somente Leitura)",
+  integrationsReadOnlyNotice:
+    "Google Drive e OneDrive operam exclusivamente em modo somente leitura, restritos à pasta da marca.",
+  offboardTitle: "Encerramento da Marca",
+  offboardWarning:
+    "Ao encerrar a marca, agendamentos futuros e processamentos ativos serão cancelados, integrações serão revogadas e sessões ativas serão encerradas. O Histórico de Auditoria e os extratos consolidados permanecem preservados.",
+  offboardConfirmLabel: "Confirmar encerramento da marca",
+} as const;

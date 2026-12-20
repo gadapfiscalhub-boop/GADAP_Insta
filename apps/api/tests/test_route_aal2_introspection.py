@@ -46,24 +46,34 @@ def find_unprotected_sensitive_routes(app: FastAPI) -> tuple[int, list[str]]:
     inspected = 0
     for route in _iter_api_routes(list(app.routes)):
         path = route.path
+        methods = set(route.methods or set())
         is_admin = path.startswith("/api/v1/admin")
         is_protected_invite = (
             path.startswith("/api/v1/auth/invites")
             and path != "/api/v1/auth/invites/accept"
         )
-        if not (is_admin or is_protected_invite):
+        is_sensitive_client_brand = path.startswith("/api/v1/clients-brands/brands/") and (
+            ("PATCH" in methods and path.endswith("/{brand_id}"))
+            or "/pricing-rules" in path
+            or ("POST" in methods and path.endswith("/lgpd/consents"))
+            or "/lgpd/export/" in path
+            or "/lgpd/anonymize/" in path
+            or "/integrations" in path
+            or path.endswith("/offboard")
+        )
+        if not (is_admin or is_protected_invite or is_sensitive_client_brand):
             continue
         inspected += 1
         calls = _collect_dependency_calls(route.dependant)
         if require_aal2 not in calls:
-            methods = ",".join(sorted(route.methods or set()))
-            violations.append(f"{methods} {path}")
+            methods_str = ",".join(sorted(methods))
+            violations.append(f"{methods_str} {path}")
     return inspected, violations
 
 
 def test_all_sensitive_routes_declare_require_aal2(app: FastAPI) -> None:
     inspected, violations = find_unprotected_sensitive_routes(app)
-    assert inspected >= 18, f"Expected >= 18 sensitive routes inspected, got {inspected}"
+    assert inspected >= 28, f"Expected >= 28 sensitive routes inspected, got {inspected}"
     assert violations == [], f"Sensitive routes missing Depends(require_aal2): {violations}"
 
 

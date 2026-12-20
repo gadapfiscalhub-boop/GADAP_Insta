@@ -2,7 +2,11 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { hasVerifiedTwoFactor, MFA_ONBOARDING_PATH } from "@gadap/shared";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED_PREFIXES = ["/selecionar-marca", "/administracao"];
+const PROTECTED_PREFIXES = [
+  "/selecionar-marca",
+  "/clientes-marcas",
+  "/administracao",
+];
 
 export async function middleware(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -68,5 +72,10 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/selecionar-marca/:path*", "/administracao/:path*", "/acesso/:path*"],
+  matcher: [
+    "/selecionar-marca/:path*",
+    "/clientes-marcas/:path*",
+    "/administracao/:path*",
+    "/acesso/:path*",
+  ],
 };

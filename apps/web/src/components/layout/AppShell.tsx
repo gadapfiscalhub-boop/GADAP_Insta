@@ -56,6 +56,12 @@ export function AppShell({
               >
                 Marcas
               </Link>
+              <Link
+                href={MODULE_COPY.clientsBrands.path}
+                className="font-medium text-slate-600 hover:text-slate-900"
+              >
+                {MODULE_COPY.clientsBrands.title}
+              </Link>
               {isPlatformAdmin && (
                 <Link
                   href={MODULE_COPY.platformAdmin.path}

@@ -6,75 +6,71 @@ Resumo vivo de retomada do projeto. Atualize este arquivo ao final de cada fase 
 
 ## Status Atual
 
-- **Fase concluída:** **Fase 2 — Acesso, MFA `aal2`, Troca Limpa de Marca, Administração da Plataforma e Central de E-mail (`EmailTransportAdapter`)**
+- **Fase concluída:** **Fase 3 — Clientes & Marcas, LGPD, Budget Cap Atômico, APIs Públicas Gratuitas, Upload Pré-Assinado R2, Conectores Somente Leitura e Offboarding Limpo**
 - **Fases anteriores:**
-  - Fase 0 — Bootstrap do repositório, governança permanente (P-01) e workflows (P-03) (`e09428f`, já publicada em `origin/main`).
-  - Fase 1 — Migrações Supabase, RLS, `aal2`, `audit_logs` imutável e RPCs mascaradas do Portal do Cliente (`e99d5e1`, commit local pendente de `git push`).
-- **Branch / Remoto:** `main` → `https://gadapfiscalhub-boop/GADAP_Insta.git` (app **Supabase for GitHub** conectado exclusivamente a este repositório).
-- **Commit da Fase 2:** local apenas (nenhum `git push` executado — revisar antes de enviar, pois o push aciona as migrações da Fase 1 no Supabase for GitHub).
+  - Fase 0 — Bootstrap, governança permanente (P-01) e workflows (P-03) (`e09428f`, em `origin/main`).
+  - Fase 1 — Migrações Supabase, RLS, `aal2`, `audit_logs` imutável e RPCs mascaradas (`e99d5e1`, commit local pendente de `git push`).
+  - Fase 2 — Acesso, MFA `aal2`, troca limpa de marca, Administração da Plataforma e Central de E-mail (`f7eec50`, commit local pendente de `git push`).
+- **Branch / Remoto:** `main` → `https://gadapfiscalhub-boop/GADAP_Insta.git`.
+- **Commit da Fase 3:** local apenas (nenhum `git push` executado).
 
-## Arquivos Criados / Alterados na Fase 2
+## Chaves Locais Geradas (Gitignored)
+
+| Arquivo | Variáveis Configuradas | Status |
+|---|---|---|
+| `.env` | `APP_ENV=development`, `SUPABASE_JWT_SECRET` (64-hex CSPRNG), `TOKEN_ENCRYPTION_KEY` (Fernet 32-byte), `EMAIL_TRANSPORT=memory`, `SUPER_ADMIN_TEST_EMAIL=admin-test@gadapstudio.local`, `EMAIL_FROM_ADDRESS=no-reply@gadapstudio.local` | Gerado localmente, ignorado pelo Git |
+| `apps/web/.env.local` | `NEXT_PUBLIC_APP_ENV=development`, `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000` | Gerado localmente, ignorado pelo Git |
+
+> **Credenciais externas (só você pode fornecer nos painéis dos provedores):** `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, credenciais **Cloudflare R2** (`R2_*`), **Meta Graph API** (`META_*`), **Google Drive/OneDrive OAuth** e credenciais de e-mail real (`SMTP_*` / `MS_GRAPH_*` / `EMAIL_API_*`).
+
+## Arquivos Criados / Alterados na Fase 3
 
 ### Workspace & Governança
-- `.env.example` — adicionadas variáveis públicas do Next.js (`NEXT_PUBLIC_APP_ENV`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, nunca `SERVICE_ROLE_KEY`).
-- `package.json` — adicionado script `"test": "pnpm -r --if-present test"`.
-- `pnpm-lock.yaml` — lockfile do workspace (`@gadap/shared`, `@gadap/web`).
-- `scripts/check_secrets.py` — otimização de desempenho usando `os.walk` com poda de `SKIP_DIRS` (`node_modules`, `.venv`, `.next`).
+- `.gitignore` — adicionado `*.tsbuildinfo` e removido `apps/web/tsconfig.tsbuildinfo` do índice Git.
+- `scripts/check_secrets.py` — ignora arquivos `.env` locais **não rastreados** no scan de disco (arquivos `.env` rastreados continuam estritamente bloqueados por `check_tracked_env_files()`).
 
 ### `packages/shared` (`@gadap/shared`)
-- `packages/shared/package.json`, `packages/shared/tsconfig.json`, `packages/shared/src/index.ts`
-- `packages/shared/src/ux_copy/glossary.ts` — dicionário executivo PT-BR alinhado a `docs/ux-glossary.md` (zero códigos internos ou enums crus).
-- `packages/shared/src/contracts/roles.ts` — tipos e mapeadores de papéis, status editoriais, formatos e faturamento.
-- `packages/shared/src/contracts/auth.ts` — constantes `X-Brand-Profile-Id`, `gadap-brand-context`, `draft:{userId}:{brandId}:{itemId}` e utilitários de purga.
-- `packages/shared/src/contracts/api.ts` — interfaces camelCase e adaptadores wire → UI para sessão, marcas, empresas, convites, Central de E-mail e histórico de auditoria.
+- `packages/shared/src/ux_copy/glossary.ts` — adicionado `CLIENTS_BRANDS_COPY` em PT-BR executivo.
+- `packages/shared/src/contracts/clients_brands.ts` — interfaces camelCase, mappers e builders de payload wire para presets, configurações, preços, Budget Cap, LGPD, upload R2, conectores somente leitura, consultas públicas e offboarding.
+- `packages/shared/src/index.ts` — reexporta `contracts/clients_brands`.
 
-### `apps/api` (FastAPI — venv isolado em `apps/api/.venv`, Python 3.14.4)
-- `apps/api/pyproject.toml`, `apps/api/requirements.txt`
-- `apps/api/app/core/config.py` — `Settings` (`APP_ENV`, Supabase, `EmailTransportAdapter`, CORS).
-- `apps/api/app/core/user_messages/catalog.py` — catálogo executivo PT-BR auditado pelo gate de UX Writing.
-- `apps/api/app/core/logging_sanitizer.py` — redação de `?token=`, fragmentos, `Bearer` e chaves sensíveis + `SafeAccessLogMiddleware`.
-- `apps/api/app/core/db.py` — propagação de claims JWT reais (`sub`, `aal`) sob `SET LOCAL ROLE authenticated`.
-- `apps/api/app/core/repository.py` — protocolo `PlatformRepository` + `InMemoryPlatformRepository` (append-only `audit_logs`, CNPJ alfanumérico, `token_hash` SHA-256, Kill Switch e Email Hub).
-- `apps/api/app/core/security.py` — validação JWT (sem confiar em `user_metadata`), `require_aal2`, `require_super_admin`, `require_brand_context` e auditoria automática de `403`.
-- `apps/api/app/modules/auth/{schemas,service,router}.py` — `/me`, `/mfa/enrolled`, `/brand-switch`, convites sem senha (`extra="forbid"`, hash SHA-256, TTL 24h convite / 30 min redefinição, link via `#token=`), aceite e revogação.
-- `apps/api/app/modules/brands/router.py` — validação estrita `X-Brand-Profile-Id` vs recurso alvo.
-- `apps/api/app/modules/platform_admin/{schemas,session_revoker,router}.py` — empresas (CNPJ alfanumérico), marcas, gestão de Super Admins (proteção do último ativo), Kill Switch (`USER | BRAND | GLOBAL`) e auditoria read-only.
-- `apps/api/app/modules/email_hub/{transport,service,router}.py` e `templates/catalog.py` — `EmailTransportAdapter` (`smtp_tls`, `microsoft_graph_oauth2`, `api_transactional`, `memory`), segregação `INTERNAL` vs `CLIENT_PORTAL`, idempotência, supressão e redirecionamento obrigatório de 100% fora de `production`.
-- `apps/api/app/main.py` — factory `create_app()` com injeção de dependências.
-- `apps/api/tests/` — 6 suítes (`conftest.py`, `test_route_aal2_introspection.py`, `test_auth_mfa_and_invites.py`, `test_brand_isolation.py`, `test_platform_admin_and_kill_switch.py`, `test_email_hub.py`, `test_rls_propagation.py`).
+### `apps/api` (FastAPI)
+- `apps/api/app/core/config.py` — adicionadas variáveis R2, `TOKEN_ENCRYPTION_KEY`, limiar de falhas e TTL de cache de APIs públicas.
+- `apps/api/app/core/user_messages/catalog.py` — mensagens PT-BR para Fase 3 (zero códigos/enums crus).
+- `apps/api/app/core/token_vault.py` — cofre `TokenVault` com criptografia `Fernet` (`vault://...`).
+- `apps/api/app/core/repository.py` — métodos para `pricing_rules`, `brand_monthly_usage` com `consume_budget_cap_atomic` (`threading.Lock` + `ZoneInfo` `UTC -> local`), `billing_periods`, `lgpd_consents`, `anonymize_user_pii`, `brand_integrations`, `schedules`, `render_jobs`, `notifications` (`client_visible` default `false`), `external_api_cache` e `health_heartbeats`.
+- `apps/api/app/modules/storage/r2_presigner.py` — URLs pré-assinadas AWS SigV4 (TTL travado 300–900s), prefixo estrito `brands/{brand_id}/` e fallback local quando R2 não está configurado.
+- `apps/api/app/modules/public_apis/{service,router}.py` — BrasilAPI (CNPJ alfanumérico, feriados, bancos), OpenCEP → ViaCEP e IBGE com cache, fallback manual silencioso e alerta interno na 3ª falha consecutiva.
+- `apps/api/app/modules/clients_brands/{presets,schemas,router}.py` — presets por ramo, parâmetros/`strict_four_eyes`, preços, Budget Cap atômico, LGPD (aceite, exportação, anonimização preservando auditoria/extratos), presign R2, conectores Drive/OneDrive **somente leitura** e offboarding limpo.
+- `apps/api/app/main.py` — injeção de `TokenVault` e `PublicApiService` e registro dos novos routers.
+- `apps/api/tests/` — atualizado `test_route_aal2_introspection.py` (`>= 28` rotas sensíveis) + 3 novas suítes (`test_clients_brands_budget_and_lgpd.py`, `test_public_apis_cache_and_fallback.py`, `test_r2_integrations_and_offboarding.py`).
 
-### `apps/web` (Next.js 15 App Router, TypeScript strict, Tailwind v4)
-- `apps/web/package.json`, `next.config.ts`, `tsconfig.json`, `postcss.config.mjs`, `eslint.config.mjs`, `vitest.config.ts`, `src/app/globals.css`.
-- `apps/web/src/lib/supabase/{client,server}.ts` e `src/middleware.ts` — SSR com `cache: 'no-store'` e bloqueio/redirecionamento para `/acesso/configurar-mfa`.
-- `apps/web/src/lib/brand/{request-controller,brand-store,api-client,switch-brand}.ts` — `switchBrand()` com `AbortController`, limpeza de TanStack Query + Zustand, `BroadcastChannel('gadap-brand-context')`, `router.refresh()` e purga de rascunhos `draft:{userId}:*` no logout.
-- `apps/web/src/components/{providers/AppProviders,layout/EnvironmentBanner,layout/BrandSwitcher,layout/AppShell}.tsx`.
-- `apps/web/src/app/{layout,page}.tsx` e rotas `/acesso`, `/acesso/convite`, `/acesso/configurar-mfa`, `/selecionar-marca` e `/administracao` (com `<dialog>` nativo de confirmação para Kill Switch).
-- `apps/web/src/__tests__/switch-brand.test.ts` — testes Vitest de troca limpa de marca e isolamento/purga de rascunhos.
+### `apps/web` (Next.js 15)
+- `apps/web/src/components/layout/AppShell.tsx` e `src/middleware.ts` — navegação e proteção para `/clientes-marcas`.
+- `apps/web/src/app/clientes-marcas/page.tsx` — tela executiva em abas (Configuração/Presets/Budget Cap/Consulta Pública, Preços, LGPD, Arquivos & Conectores e Encerramento com `<dialog>` nativo de confirmação).
+- `apps/web/src/__tests__/clients-brands.test.ts` — testes Vitest dos adaptadores compartilhados.
 
-## Resultados dos Quality Gates (Fase 2)
+## Resultados dos Quality Gates (Fase 3)
 
 | Gate | Resultado |
 |---|---|
 | `ruff check --config apps/api/pyproject.toml apps/api` | `[OK]` All checks passed |
-| `mypy --config-file apps/api/pyproject.toml apps/api/app` | `[OK]` Success: no issues found in 27 source files |
-| `pytest -c apps/api/pyproject.toml apps/api/tests -v` | `[OK]` 21 passed (incl. introspecção recursiva FastAPI 0.168 `>= 18` rotas sensíveis com `require_aal2`) |
-| Smoke check `app.main:app` | `[OK]` `API loaded: GADAP Studio API 8` |
+| `mypy --config-file apps/api/pyproject.toml apps/api/app` | `[OK]` Success: no issues found in 37 source files |
+| `pytest -c apps/api/pyproject.toml apps/api/tests -v` | `[OK]` 30 passed (incl. introspecção `>= 28` rotas sensíveis com `require_aal2`) |
 | `pnpm typecheck` | `[OK]` `@gadap/shared` e `@gadap/web` sem erros |
 | `pnpm lint` | `[OK]` No ESLint warnings or errors |
-| `pnpm test` | `[OK]` Vitest `2 passed` (`switch-brand.test.ts`) |
-| `pnpm build` | `[OK]` Next.js 15.2.8 build de produção (9 rotas) |
-| `python scripts/check_secrets.py --self-test` & `check_secrets.py` | `[OK]` passed (93 files scanned) |
-| `python scripts/check_ux_writing.py --self-test` & `check_ux_writing.py` | `[OK]` passed (24 user-facing files scanned) |
-| `python supabase/tests/test_migrations_static.py` | `[OK]` 7 migrações, 26 tabelas com `ENABLE + FORCE RLS`, 16 funções `SECURITY DEFINER` auditadas |
+| `pnpm test` | `[OK]` Vitest `4 passed` (`clients-brands.test.ts`, `switch-brand.test.ts`) |
+| `pnpm build` | `[OK]` Next.js 15.2.8 build de produção (10 rotas, incl. `/clientes-marcas`) |
+| `python scripts/check_secrets.py --self-test` & `check_secrets.py` | `[OK]` passed (110 files scanned; `.env` e `.env.local` ignorados pelo Git) |
+| `python scripts/check_ux_writing.py --self-test` & `check_ux_writing.py` | `[OK]` passed (26 user-facing files scanned) |
+| `python supabase/tests/test_migrations_static.py` | `[OK]` 7 migrações, 26 tabelas com `ENABLE + FORCE RLS`, 16 funções `SECURITY DEFINER` |
 
 ## Pendências Conhecidas
 
-1. **Revisar e autorizar `git push`** — há 2 commits locais à frente de `origin/main` (Fase 1 e Fase 2). Enviar para `main` acionará as migrações da Fase 1 no Supabase for GitHub.
-2. **Configurar `.env` local** (copiando `.env.example`) com `SUPABASE_*`, `DATABASE_URL`, `SUPER_ADMIN_TEST_EMAIL` e credenciais de e-mail (`smtp_tls`, `microsoft_graph_oauth2` ou `api_transactional`), e rodar `python -m pytest supabase/tests/test_rls_live.py -v`.
+1. **Revisar e autorizar `git push`** — 3 commits locais à frente de `origin/main` (Fases 1, 2 e 3).
+2. **Preencher credenciais externas no `.env` / `apps/web/.env.local`** (Supabase, R2, Meta, e-mail real) para rodar `python -m pytest supabase/tests/test_rls_live.py -v` e plugar `PostgresPlatformRepository` real.
 3. **FFmpeg / ffprobe** — instalar no host antes da **Fase 5**.
-4. **Adapter PostgreSQL do `PlatformRepository`** — plugar `PostgresPlatformRepository` usando `rls_transaction` em `apps/api/app/core/db.py` assim que `DATABASE_URL` estiver disponível em ambiente real.
 
 ## Próximo Passo Recomendado
 
-1. Confirmar **`git push`** (Fases 1 e 2) ou validar localmente com `.env` preenchido (`test_rls_live.py`).
-2. Aprovar o início da **Fase 3 — Clientes & Marcas, LGPD, APIs Públicas Gratuitas (BrasilAPI, OpenCEP/ViaCEP, IBGE), upload pré-assinado R2 e offboarding limpo**.
+Aprovar o início da **Fase 4 — Estúdio de Produção & Revisão (`REEL`, `CAROUSEL`, `IMAGE`, `STORY`), concorrência otimista (`version`/`409`), prévia econômica `540×960`, agentes/QA internos, aprovação dupla + `strict_four_eyes`, invalidação de `snapshot_hash` e Séries & Temporadas**.

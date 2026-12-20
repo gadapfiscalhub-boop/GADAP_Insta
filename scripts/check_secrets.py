@@ -160,6 +160,9 @@ def should_skip(path: Path) -> bool:
         return True
     if path.name in SKIP_FILENAMES:
         return True
+    if (path.name == ".env" or path.name.startswith(".env.")) and path.name != ".env.example":
+        # Tracked env files are strictly enforced by check_tracked_env_files().
+        return True
     if path.suffix.lower() in SKIP_EXTENSIONS:
         return True
     return False

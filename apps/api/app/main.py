@@ -8,8 +8,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import Settings
 from app.core.logging_sanitizer import SafeAccessLogMiddleware
 from app.core.repository import InMemoryPlatformRepository, PlatformRepository
+from app.core.token_vault import TokenVault
 from app.modules.auth.router import router as auth_router
 from app.modules.brands.router import router as brands_router
+from app.modules.clients_brands.router import router as clients_brands_router
 from app.modules.email_hub.router import router as email_hub_router
 from app.modules.email_hub.service import EmailHubService, seed_builtin_templates
 from app.modules.email_hub.transport import EmailTransportAdapter, build_email_transport
@@ -19,6 +21,8 @@ from app.modules.platform_admin.session_revoker import (
     SessionRevoker,
     SupabaseAdminSessionRevoker,
 )
+from app.modules.public_apis.router import router as public_apis_router
+from app.modules.public_apis.service import PublicApiService
 
 
 def create_app(
@@ -27,6 +31,8 @@ def create_app(
     repo: PlatformRepository | None = None,
     email_transport: EmailTransportAdapter | None = None,
     session_revoker: SessionRevoker | None = None,
+    token_vault: TokenVault | None = None,
+    public_api_service: PublicApiService | None = None,
 ) -> FastAPI:
     resolved_settings = settings or Settings()
     resolved_repo: PlatformRepository = repo or InMemoryPlatformRepository()
@@ -51,10 +57,18 @@ def create_app(
         redoc_url=None,
     )
 
+    resolved_vault = token_vault or TokenVault(resolved_settings.token_encryption_key)
+    resolved_public_apis = public_api_service or PublicApiService(
+        settings=resolved_settings,
+        repo=resolved_repo,
+    )
+
     app.state.settings = resolved_settings
     app.state.repo = resolved_repo
     app.state.email_hub = resolved_email_hub
     app.state.session_revoker = resolved_revoker
+    app.state.token_vault = resolved_vault
+    app.state.public_api_service = resolved_public_apis
 
     app.add_middleware(SafeAccessLogMiddleware)
     app.add_middleware(
@@ -74,6 +88,8 @@ def create_app(
     app.include_router(brands_router)
     app.include_router(platform_admin_router)
     app.include_router(email_hub_router)
+    app.include_router(clients_brands_router)
+    app.include_router(public_apis_router)
 
     return app
 
