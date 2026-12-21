@@ -7,6 +7,8 @@ const PROTECTED_PREFIXES = [
   "/estudio",
   "/series",
   "/calendario",
+  "/faturamento",
+  "/portal",
   "/clientes-marcas",
   "/administracao",
 ];
@@ -58,7 +60,8 @@ export async function middleware(request: NextRequest) {
 
   if (user && isProtected) {
     const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    const isAdminArea = pathname.startsWith("/administracao");
+    const isAdminArea =
+      pathname.startsWith("/administracao") || pathname.startsWith("/faturamento");
     const needsTwoFactor =
       assurance?.nextLevel && hasVerifiedTwoFactor(assurance.nextLevel) &&
       !hasVerifiedTwoFactor(assurance.currentLevel);
@@ -82,6 +85,8 @@ export const config = {
     "/estudio/:path*",
     "/series/:path*",
     "/calendario/:path*",
+    "/faturamento/:path*",
+    "/portal/:path*",
     "/clientes-marcas/:path*",
     "/administracao/:path*",
     "/acesso/:path*",

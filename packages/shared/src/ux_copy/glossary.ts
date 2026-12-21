@@ -166,3 +166,66 @@ export const CALENDAR_COPY = {
   nonProdBlockNotice:
     "Fora de produção, disparos reais no Instagram permanecem bloqueados por segurança.",
 } as const;
+
+export const BILLING_COPY = {
+  pageTitle: "Faturamento & Extratos",
+  pageSubtitle:
+    "Fechamento em dois momentos (estimado e consolidado), agrupamento por série, corte no fuso da marca e valores congelados.",
+  estimateActionLabel: "Calcular Fechamento Estimado",
+  consolidateActionLabel: "Consolidar Fechamento",
+  frozenNotice:
+    "Após consolidado, o extrato fica imutável. Novos reajustes de preço não recalculam períodos fechados.",
+  timezoneCutoffNotice:
+    "A competência mensal considera sempre a virada de mês no fuso horário IANA da marca ativa.",
+  clientPriceLabel: "Valor ao Cliente",
+  internalCostLabel: "Custo Interno",
+  tokenCostLabel: "Consumo de IA",
+  marginLabel: "Margem Operacional",
+  emptyPeriods: "Nenhum período de faturamento registrado para a marca ativa.",
+  standaloneSeriesLabel: "Avulsos",
+} as const;
+
+export const CLIENT_PORTAL_COPY = {
+  pageTitle: "Portal do Cliente",
+  pageSubtitle:
+    "Acompanhamento transparente de conteúdos aprovados, extratos mensais e comunicados da marca.",
+  statementsTitle: "Extratos da Marca",
+  contentTitle: "Conteúdos da Marca",
+  noticesTitle: "Comunicados Recentes",
+  emptyStatements: "Nenhum extrato disponível para consulta no momento.",
+  emptyContent: "Nenhum conteúdo ativo encontrado para esta marca.",
+  emptyNotices: "Nenhum comunicado disponível no momento.",
+} as const;
+
+export const NOTIFICATIONS_COPY = {
+  title: "Central de Avisos",
+  empty: "Nenhum aviso para o filtro selecionado.",
+  markReadLabel: "Marcar como lido",
+  allCategoriesLabel: "Todos",
+  categories: {
+    critical: "Críticos",
+    approvals: "Aprovações",
+    billing: "Financeiro",
+    series: "Séries",
+    system: "Sistema",
+  },
+} as const;
+
+export const HELP_COPY = {
+  triggerLabel: "Ajuda contextual",
+  drawerTitle: "Guia Rápido da Tela",
+  checklistTitle: "Lista de Verificação",
+  glossaryTitle: "Glossário Executivo",
+  tourTitle: "Tour Guiado",
+  tourNextLabel: "Próximo passo",
+  tourPrevLabel: "Anterior",
+  tourDoneLabel: "Concluir tour",
+} as const;
+
+export const COMMAND_PALETTE_COPY = {
+  triggerLabel: "Buscar ou navegar",
+  placeholder: "Digite uma tela ou conteúdo da marca ativa...",
+  empty: "Nenhum resultado encontrado para sua permissão e marca ativa.",
+  closeLabel: "Fechar busca rápida",
+  shortcutHint: "Ctrl+K",
+} as const;

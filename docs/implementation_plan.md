@@ -111,7 +111,7 @@ flowchart LR
 - Meta Graph API idempotente (bloqueada fora de `production`), fallback automático `.ZIP` em 30 min (`FAILED_FALLBACK`).
 - Saúde & Alertas Proativos: token Meta (15d, 7d, 24h), worker FFmpeg parado > 10 min, API pública com 3 falhas consecutivas.
 
-### Fase 6 — Faturamento & Extratos (`T-07`), Portal do Cliente e Experiência Transversal
+### Fase 6 — Faturamento & Extratos (`T-07`), Portal do Cliente e Experiência Transversal ✅
 - Fechamento em dois momentos (estimado → consolidado), anti-duplicidade, agrupamento por série, snapshot congelado (Regra #5), corte mensal no fuso local (Regra #7).
 - Portal do Cliente via RPCs `SECURITY DEFINER` + DTOs mascarados (teste inspecionando ausência de chaves proibidas em todos os payloads do portal).
 - Central de Avisos (Sininho) escopada à marca (*Críticos*, *Aprovações*, *Financeiro*, *Séries*, *Sistema*, `client_visible = false` por padrão).

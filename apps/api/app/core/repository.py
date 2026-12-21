@@ -79,7 +79,30 @@ class PlatformRepository(Protocol):
         event_utc: datetime,
     ) -> dict[str, Any]: ...
     def create_billing_period(self, data: dict[str, Any]) -> dict[str, Any]: ...
+    def get_billing_period(self, period_id: UUID) -> dict[str, Any] | None: ...
+    def get_billing_period_by_month(
+        self, brand_profile_id: UUID, billing_month: str
+    ) -> dict[str, Any] | None: ...
     def list_billing_periods(self, brand_profile_id: UUID) -> list[dict[str, Any]]: ...
+    def upsert_billing_item(self, data: dict[str, Any]) -> dict[str, Any]: ...
+    def list_billing_items(
+        self, brand_profile_id: UUID, billing_month: str
+    ) -> list[dict[str, Any]]: ...
+    def consolidate_billing_period(
+        self, period_id: UUID, closed_by: UUID
+    ) -> dict[str, Any] | None: ...
+    def get_client_portal_billing_periods(
+        self, brand_profile_id: UUID
+    ) -> list[dict[str, Any]]: ...
+    def get_client_portal_billing_items(
+        self, brand_profile_id: UUID, billing_month: str
+    ) -> list[dict[str, Any]]: ...
+    def get_client_portal_content_items(
+        self, brand_profile_id: UUID
+    ) -> list[dict[str, Any]]: ...
+    def get_client_portal_notifications(
+        self, brand_profile_id: UUID
+    ) -> list[dict[str, Any]]: ...
 
     # LGPD consents & anonymization
     def list_lgpd_consents(self, brand_profile_id: UUID) -> list[dict[str, Any]]: ...
@@ -121,6 +144,9 @@ class PlatformRepository(Protocol):
     def list_notifications(
         self, brand_profile_id: UUID, *, client_only: bool = False
     ) -> list[dict[str, Any]]: ...
+    def mark_notification_read(
+        self, notification_id: UUID, brand_profile_id: UUID
+    ) -> dict[str, Any] | None: ...
 
     # Public API cache & health heartbeats
     def get_api_cache(self, cache_key: str) -> dict[str, Any] | None: ...
@@ -252,6 +278,7 @@ class InMemoryPlatformRepository:
         self.pricing_rules: dict[tuple[UUID, str, str], dict[str, Any]] = {}
         self.monthly_usage: dict[tuple[UUID, str], dict[str, Any]] = {}
         self.billing_periods: dict[UUID, dict[str, Any]] = {}
+        self.billing_items: dict[UUID, dict[str, Any]] = {}
         self.lgpd_consents: dict[UUID, dict[str, Any]] = {}
         self.brand_integrations: dict[tuple[UUID, str], dict[str, Any]] = {}
         self.schedules: dict[UUID, dict[str, Any]] = {}
@@ -601,25 +628,218 @@ class InMemoryPlatformRepository:
                 "threshold_crossed": threshold,
             }
 
+    def _recompute_billing_period_totals(self, period_id: UUID) -> None:
+        period = self.billing_periods.get(period_id)
+        if not period:
+            return
+        items = [it for it in self.billing_items.values() if it["billing_period_id"] == period_id]
+        period["total_client_price_cents"] = sum(int(it["unit_price_cents"]) for it in items)
+        period["total_internal_cost_cents"] = sum(int(it["internal_cost_cents"]) for it in items)
+        period["total_token_cost_cents"] = sum(int(it["token_cost_cents"]) for it in items)
+        period["total_margin_cents"] = sum(int(it["margin_cents"]) for it in items)
+        period["updated_at"] = utcnow()
+
     def create_billing_period(self, data: dict[str, Any]) -> dict[str, Any]:
+        bid = data["brand_profile_id"]
+        bmonth = str(data["billing_month"])
+        existing = self.get_billing_period_by_month(bid, bmonth)
+        if existing is not None:
+            return existing
+        now = utcnow()
         period_id = data.get("id") or uuid4()
-        record = {
+        record: dict[str, Any] = {
             "id": period_id,
-            "brand_profile_id": data["brand_profile_id"],
-            "billing_month": data["billing_month"],
+            "brand_profile_id": bid,
+            "billing_month": bmonth,
             "status": data.get("status", "ESTIMATED"),
-            "total_client_price_cents": int(data.get("total_client_price_cents", 0)),
             "closed_at": data.get("closed_at"),
-            "created_at": utcnow(),
+            "closed_by": data.get("closed_by"),
+            "total_client_price_cents": int(data.get("total_client_price_cents", 0)),
+            "total_internal_cost_cents": int(data.get("total_internal_cost_cents", 0)),
+            "total_token_cost_cents": int(data.get("total_token_cost_cents", 0)),
+            "total_margin_cents": int(data.get("total_margin_cents", 0)),
+            "created_at": now,
+            "updated_at": now,
         }
         self.billing_periods[period_id] = record
         return copy.deepcopy(record)
 
+    def get_billing_period(self, period_id: UUID) -> dict[str, Any] | None:
+        period = self.billing_periods.get(period_id)
+        return copy.deepcopy(period) if period else None
+
+    def get_billing_period_by_month(
+        self, brand_profile_id: UUID, billing_month: str
+    ) -> dict[str, Any] | None:
+        target = str(billing_month)
+        for p in self.billing_periods.values():
+            if p["brand_profile_id"] == brand_profile_id and str(p["billing_month"]) == target:
+                return copy.deepcopy(p)
+        return None
+
     def list_billing_periods(self, brand_profile_id: UUID) -> list[dict[str, Any]]:
-        return [
+        rows = [
             copy.deepcopy(p)
             for p in self.billing_periods.values()
             if p["brand_profile_id"] == brand_profile_id
+        ]
+        rows.sort(key=lambda r: str(r["billing_month"]), reverse=True)
+        return rows
+
+    def upsert_billing_item(self, data: dict[str, Any]) -> dict[str, Any]:
+        period_id = data["billing_period_id"]
+        period = self.billing_periods.get(period_id)
+        if not period:
+            raise ValueError("billing_period_not_found")
+        if period["status"] == "CONSOLIDATED":
+            raise PermissionError("consolidated_period_immutable")
+
+        bid = data["brand_profile_id"]
+        bmonth = str(data["billing_month"])
+        cid = data["content_item_id"]
+        unit_price = int(data["unit_price_cents"])
+        internal_cost = int(data.get("internal_cost_cents", 0))
+        token_cost = int(data.get("token_cost_cents", 0))
+        margin = unit_price - internal_cost - token_cost
+
+        for existing in self.billing_items.values():
+            if (
+                existing["brand_profile_id"] == bid
+                and str(existing["billing_month"]) == bmonth
+                and existing["content_item_id"] == cid
+            ):
+                existing["series_id"] = data.get("series_id")
+                existing["item_title"] = data["item_title"]
+                existing["item_format"] = data["item_format"]
+                existing["unit_price_cents"] = unit_price
+                existing["internal_cost_cents"] = internal_cost
+                existing["token_cost_cents"] = token_cost
+                existing["margin_cents"] = margin
+                existing["frozen_snapshot"] = copy.deepcopy(data.get("frozen_snapshot", {}))
+                self._recompute_billing_period_totals(period_id)
+                return copy.deepcopy(existing)
+
+        item_id = uuid4()
+        record: dict[str, Any] = {
+            "id": item_id,
+            "billing_period_id": period_id,
+            "brand_profile_id": bid,
+            "billing_month": bmonth,
+            "content_item_id": cid,
+            "series_id": data.get("series_id"),
+            "item_title": data["item_title"],
+            "item_format": data["item_format"],
+            "unit_price_cents": unit_price,
+            "internal_cost_cents": internal_cost,
+            "token_cost_cents": token_cost,
+            "margin_cents": margin,
+            "frozen_snapshot": copy.deepcopy(data.get("frozen_snapshot", {})),
+            "created_at": utcnow(),
+        }
+        self.billing_items[item_id] = record
+        self._recompute_billing_period_totals(period_id)
+        return copy.deepcopy(record)
+
+    def list_billing_items(
+        self, brand_profile_id: UUID, billing_month: str
+    ) -> list[dict[str, Any]]:
+        target = str(billing_month)
+        rows = [
+            copy.deepcopy(it)
+            for it in self.billing_items.values()
+            if it["brand_profile_id"] == brand_profile_id and str(it["billing_month"]) == target
+        ]
+        rows.sort(key=lambda r: (str(r.get("series_id") or "zzz"), r["created_at"]))
+        return rows
+
+    def consolidate_billing_period(
+        self, period_id: UUID, closed_by: UUID
+    ) -> dict[str, Any] | None:
+        period = self.billing_periods.get(period_id)
+        if not period:
+            return None
+        if period["status"] == "CONSOLIDATED":
+            raise PermissionError("consolidated_period_immutable")
+        self._recompute_billing_period_totals(period_id)
+        now = utcnow()
+        period["status"] = "CONSOLIDATED"
+        period["closed_at"] = now
+        period["closed_by"] = closed_by
+        period["updated_at"] = now
+        return copy.deepcopy(period)
+
+    def get_client_portal_billing_periods(
+        self, brand_profile_id: UUID
+    ) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": p["id"],
+                "brand_profile_id": p["brand_profile_id"],
+                "billing_month": p["billing_month"],
+                "status": p["status"],
+                "closed_at": p.get("closed_at"),
+                "total_client_price_cents": int(p.get("total_client_price_cents", 0)),
+            }
+            for p in self.list_billing_periods(brand_profile_id)
+        ]
+
+    def get_client_portal_billing_items(
+        self, brand_profile_id: UUID, billing_month: str
+    ) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": it["id"],
+                "billing_period_id": it["billing_period_id"],
+                "brand_profile_id": it["brand_profile_id"],
+                "billing_month": it["billing_month"],
+                "content_item_id": it["content_item_id"],
+                "series_id": it.get("series_id"),
+                "item_title": it["item_title"],
+                "item_format": it["item_format"],
+                "unit_price_cents": int(it["unit_price_cents"]),
+                "created_at": it["created_at"],
+            }
+            for it in self.list_billing_items(brand_profile_id, billing_month)
+        ]
+
+    def get_client_portal_content_items(
+        self, brand_profile_id: UUID
+    ) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": c["id"],
+                "brand_profile_id": c["brand_profile_id"],
+                "season_id": c.get("season_id"),
+                "episode_id": c.get("episode_id"),
+                "format": c["format"],
+                "title": c["title"],
+                "caption_body": c.get("caption_body", ""),
+                "status": c["status"],
+                "version": int(c["version"]),
+                "editorial_approved_at": c.get("editorial_approved_at"),
+                "final_approved_at": c.get("final_approved_at"),
+                "published_at": c.get("published_at"),
+                "updated_at": c["updated_at"],
+            }
+            for c in self.list_content_items(brand_profile_id)
+            if not bool(c.get("is_archived", False))
+        ]
+
+    def get_client_portal_notifications(
+        self, brand_profile_id: UUID
+    ) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": n["id"],
+                "brand_profile_id": n["brand_profile_id"],
+                "category": n["category"],
+                "title": n["title"],
+                "body": n["body"],
+                "quick_action_url": n.get("quick_action_url"),
+                "read_at": n.get("read_at"),
+                "created_at": n["created_at"],
+            }
+            for n in self.list_notifications(brand_profile_id, client_only=True)
         ]
 
     # -- LGPD consents & anonymization -------------------------------------------
@@ -905,8 +1125,10 @@ class InMemoryPlatformRepository:
             "category": data.get("category", "SYSTEM"),
             "title": data["title"],
             "body": data.get("body", ""),
+            "quick_action_url": data.get("quick_action_url"),
             # Governance rule: client_visible MUST default to False
             "client_visible": bool(data.get("client_visible", False)),
+            "read_at": None,
             "created_at": utcnow(),
         }
         self.notifications.append(record)
@@ -921,7 +1143,18 @@ class InMemoryPlatformRepository:
             if n["brand_profile_id"] == brand_profile_id
             and (not client_only or n["client_visible"] is True)
         ]
+        rows.sort(key=lambda r: r["created_at"], reverse=True)
         return rows
+
+    def mark_notification_read(
+        self, notification_id: UUID, brand_profile_id: UUID
+    ) -> dict[str, Any] | None:
+        for n in self.notifications:
+            if n["id"] == notification_id and n["brand_profile_id"] == brand_profile_id:
+                if n.get("read_at") is None:
+                    n["read_at"] = utcnow()
+                return copy.deepcopy(n)
+        return None
 
     # -- External API cache & health heartbeats ----------------------------------
     def get_api_cache(self, cache_key: str) -> dict[str, Any] | None:

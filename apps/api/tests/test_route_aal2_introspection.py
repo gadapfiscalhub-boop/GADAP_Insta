@@ -64,11 +64,13 @@ def find_unprotected_sensitive_routes(app: FastAPI) -> tuple[int, list[str]]:
         is_sensitive_calendar = path.startswith("/api/v1/calendar/") and path.endswith(
             "/publish-now"
         )
+        is_billing = path.startswith("/api/v1/billing/")
         if not (
             is_admin
             or is_protected_invite
             or is_sensitive_client_brand
             or is_sensitive_calendar
+            or is_billing
         ):
             continue
         inspected += 1

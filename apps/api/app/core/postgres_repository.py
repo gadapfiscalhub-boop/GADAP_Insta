@@ -457,3 +457,115 @@ class PostgresPlatformRepository:
         with self._cursor() as cur:
             cur.execute("SELECT * FROM public.health_heartbeats ORDER BY service_name ASC;")
             return _rows_to_dicts(cur, cur.fetchall())
+
+    # -- Phase 6: Billing & Masked Client Portal SECURITY DEFINER RPCs ----------
+    def list_billing_periods(self, brand_profile_id: UUID) -> list[dict[str, Any]]:
+        with self._cursor() as cur:
+            cur.execute(
+                """
+                SELECT * FROM public.billing_periods
+                 WHERE brand_profile_id = %s::uuid
+                 ORDER BY billing_month DESC;
+                """,
+                (str(brand_profile_id),),
+            )
+            return _rows_to_dicts(cur, cur.fetchall())
+
+    def get_billing_period(self, period_id: UUID) -> dict[str, Any] | None:
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT * FROM public.billing_periods WHERE id = %s::uuid;",
+                (str(period_id),),
+            )
+            return _row_to_dict(cur, cur.fetchone())
+
+    def consolidate_billing_period(
+        self, period_id: UUID, closed_by: UUID
+    ) -> dict[str, Any] | None:
+        with self._cursor() as cur:
+            cur.execute(
+                """
+                UPDATE public.billing_periods
+                   SET status = 'CONSOLIDATED',
+                       closed_at = now(),
+                       closed_by = %s::uuid,
+                       updated_at = now()
+                 WHERE id = %s::uuid
+                   AND status = 'ESTIMATED'
+                RETURNING *;
+                """,
+                (str(closed_by), str(period_id)),
+            )
+            return _row_to_dict(cur, cur.fetchone())
+
+    def get_client_portal_billing_periods(
+        self, brand_profile_id: UUID
+    ) -> list[dict[str, Any]]:
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT * FROM public.get_client_portal_billing_periods(%s::uuid);",
+                (str(brand_profile_id),),
+            )
+            return _rows_to_dicts(cur, cur.fetchall())
+
+    def get_client_portal_billing_items(
+        self, brand_profile_id: UUID, billing_month: str
+    ) -> list[dict[str, Any]]:
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT * FROM public.get_client_portal_billing_items(%s::uuid, %s::date);",
+                (str(brand_profile_id), billing_month),
+            )
+            return _rows_to_dicts(cur, cur.fetchall())
+
+    def get_client_portal_content_items(
+        self, brand_profile_id: UUID
+    ) -> list[dict[str, Any]]:
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT * FROM public.get_client_portal_content_items(%s::uuid);",
+                (str(brand_profile_id),),
+            )
+            return _rows_to_dicts(cur, cur.fetchall())
+
+    def get_client_portal_notifications(
+        self, brand_profile_id: UUID
+    ) -> list[dict[str, Any]]:
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT * FROM public.get_client_portal_notifications(%s::uuid);",
+                (str(brand_profile_id),),
+            )
+            return _rows_to_dicts(cur, cur.fetchall())
+
+    def list_notifications(
+        self, brand_profile_id: UUID, *, client_only: bool = False
+    ) -> list[dict[str, Any]]:
+        if client_only:
+            return self.get_client_portal_notifications(brand_profile_id)
+        with self._cursor() as cur:
+            cur.execute(
+                """
+                SELECT * FROM public.notifications
+                 WHERE brand_profile_id = %s::uuid
+                 ORDER BY created_at DESC;
+                """,
+                (str(brand_profile_id),),
+            )
+            return _rows_to_dicts(cur, cur.fetchall())
+
+    def mark_notification_read(
+        self, notification_id: UUID, brand_profile_id: UUID
+    ) -> dict[str, Any] | None:
+        with self._cursor() as cur:
+            cur.execute(
+                """
+                UPDATE public.notifications
+                   SET read_at = coalesce(read_at, now())
+                 WHERE id = %s::uuid
+                   AND brand_profile_id = %s::uuid
+                RETURNING *;
+                """,
+                (str(notification_id), str(brand_profile_id)),
+            )
+            return _row_to_dict(cur, cur.fetchone())

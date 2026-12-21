@@ -7,6 +7,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { BrandSwitcher } from "@/components/layout/BrandSwitcher";
+import { CommandPalette } from "@/components/layout/CommandPalette";
+import { ContextualHelpDrawer } from "@/components/layout/ContextualHelpDrawer";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import { performCleanLogout } from "@/lib/brand/switch-brand";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -80,6 +83,18 @@ export function AppShell({
               >
                 {MODULE_COPY.clientsBrands.title}
               </Link>
+              <Link
+                href={MODULE_COPY.billing.path}
+                className="font-medium text-slate-600 hover:text-slate-900"
+              >
+                Faturamento
+              </Link>
+              <Link
+                href="/portal"
+                className="font-medium text-slate-600 hover:text-slate-900"
+              >
+                Portal
+              </Link>
               {isPlatformAdmin && (
                 <Link
                   href={MODULE_COPY.platformAdmin.path}
@@ -93,7 +108,13 @@ export function AppShell({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <CommandPalette
+              isPlatformAdmin={isPlatformAdmin}
+              twoFactorActive={twoFactorActive}
+            />
             <BrandSwitcher accessToken={accessToken} />
+            <NotificationBell accessToken={accessToken} />
+            <ContextualHelpDrawer />
             {twoFactorActive && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />

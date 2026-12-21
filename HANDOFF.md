@@ -6,63 +6,60 @@ Resumo vivo de retomada do projeto. Atualize este arquivo ao final de cada fase 
 
 ## Status Atual
 
-- **Última entrega:** **Fase 5 — Worker Python + Motor de Vídeo Programático (Reels 9:16), Schema/RPCs `app_worker.*` (`FOR UPDATE SKIP LOCKED`), Cloudflare R2, Calendário de Publicações (`/calendario`), Meta Graph API + Fallback `.ZIP` em 30 min e Alertas Proativos de Saúde**.
-- **Banco Supabase ao vivo (`PostgreSQL 17.12`):** **10/10 migrações aplicadas** e registradas em `supabase_migrations.schema_migrations`, **`27/27` tabelas `public.*` com `ENABLE + FORCE ROW LEVEL SECURITY`**, **`24` funções `SECURITY DEFINER` auditadas** (17 em `app_private.*` + 7 em `app_worker.*`).
-- **Fases concluídas:**
+- **Última entrega:** **Fase 6 — Faturamento & Extratos (`/faturamento`), Portal do Cliente (`/portal` + 4 RPCs mascaradas `SECURITY DEFINER`), Central de Avisos (Sininho), Ajuda Contextual (`?`), Paleta de Comandos (`Ctrl+K`) e fechamento P-04 (MVP Completo: Fases 0 a 6)**.
+- **Banco Supabase ao vivo (`PostgreSQL 17.12`):** **10/10 migrações aplicadas** e registradas em `supabase_migrations.schema_migrations`, **`27/27` tabelas `public.*` com `ENABLE + FORCE ROW LEVEL SECURITY`**, **`24` funções `SECURITY DEFINER` auditadas** (17 em `app_private.*` + 7 em `app_worker.*`) e **4 RPCs mascaradas do Portal do Cliente** testadas ao vivo sob `SET LOCAL ROLE authenticated`.
+- **Fases concluídas (MVP Completo):**
   - Fase 0 — Bootstrap, governança P-01 e workflows P-03 (`e09428f`, em `origin/main`).
   - Fase 1 — Migrações Supabase `0001`–`0008` (`27/27` RLS, `6/6` live tests).
   - Fase 2 — Acesso, MFA `aal2`, troca limpa de marca, Administração da Plataforma e Central de E-mail (`f7eec50`).
   - Fase 3 — Clientes & Marcas, LGPD, Budget Cap atômico, APIs públicas, R2 SigV4, offboarding limpo (`c9f3a23`).
   - Extras: chaves modernas Supabase `publishable`/`secret`/`JWKS ES256` (`33a8401`) e Cloudflare CLI `cf v1.2.0` (`a3a2447`).
   - Marco 3.5 + Fase 4 — `PostgresPlatformRepository`, `brand_style_sheets` (`0009`), Estúdio & Séries (`b0a71cd`).
-  - **Fase 5** — concluída e validada localmente + ao vivo no Supabase (commit local desta entrega, sem `git push`).
+  - Fase 5 — Worker Python + Motor de Vídeo Programático (Reels 9:16), `app_worker.*` (`0010`), Calendário (`/calendario`), Meta + Fallback `.ZIP` 30 min (`0259bf4`).
+  - **Fase 6** — concluída e validada localmente + ao vivo no Supabase (commit local desta entrega, sem `git push`).
 
-## Principais Entregas — Fase 5
+## Principais Entregas — Fase 6
 
-### Banco de Dados (Supabase ao Vivo)
-- `supabase/migrations/20261221071500_worker_least_privilege_rpcs.sql` — schema `app_worker`, role opcional `gadap_worker` (`NOLOGIN`) e 7 RPCs `SECURITY DEFINER` (`SET search_path = ''`, `REVOKE ALL ... FROM PUBLIC, anon`): `claim_next_render_job`, `check_render_job_valid`, `complete_render_job`, `fail_or_cancel_render_job`, `upsert_worker_heartbeat`, `claim_due_publications`, `finalize_publication` — fila atômica com `FOR UPDATE SKIP LOCKED`, zero acesso a `invite_tokens`, `billing_*` ou `user_profiles`.
+### `apps/api` (FastAPI)
+- `apps/api/app/core/repository.py` & `postgres_repository.py`: fechamento em dois momentos (`ESTIMATED -> CONSOLIDATED`), anti-duplicidade, imutabilidade pós-consolidação (Regra #5), métodos mascarados espelhando e invocando as 4 RPCs `SECURITY DEFINER` (`get_client_portal_billing_periods`, `get_client_portal_billing_items`, `get_client_portal_content_items`, `get_client_portal_notifications`) e leitura/marcação de avisos do sininho.
+- `apps/api/app/modules/billing/{__init__,schemas,service,router}.py`: cálculo no fuso IANA da marca (Regra #7), resolução de tabela de preços vigente, agrupamento por série, snapshots congelados e bloqueio duplo (`require_aal2` + `FINANCEIRO`/`ADMIN_MASTER`/`SUPER_ADMIN`).
+- `apps/api/app/modules/client_portal/{__init__,schemas,router}.py`: endpoints `/api/v1/portal/*` exclusivamente com DTOs *whitelist* (zero exposição de custos internos, tokens, margem, prompts, style sheets, logs ou snapshots).
+- `apps/api/app/modules/workspace/{__init__,router}.py`: Central de Avisos escopada por marca (`client_visible=false` invisível ao cliente) e busca `Ctrl+K` filtrada por papel, `aal2` e marca ativa.
+- `apps/api/tests/test_route_aal2_introspection.py`: introspecção CI estendida para cobrir todas as rotas `/api/v1/billing/*`.
+- Novos testes: `test_billing_portal_and_workspace.py` (varredura recursiva anti-vazamento em todos os payloads do Portal) e `test_postgres_portal_rpcs_live.py` (4 RPCs mascaradas testadas ao vivo no Supabase sob `SET LOCAL ROLE authenticated` com rollback).
 
-### `apps/worker` (Python Worker + Motor de Vídeo Programático)
-- Venv isolado `apps/worker/.venv` (`pyproject.toml`, `requirements.txt`, `requirements-media.txt`) e script pré-flight `apps/worker/scripts/health_check.py` (`--diagnostic --json`, `--strict`, `--record-heartbeat`).
-- `app/storage.py` (`BrandStorageSandbox`): isolamento `{STUDIO_STORAGE_ROOT}/{brand_id}/{raw_media,style_references,style_sheets,temp_work,exports}`, validação anti-path traversal, cota por marca, limpeza em `finally:` e limpeza de `temp_work/` órfãos no boot.
-- `app/media_validator.py`: validação real pré-fila (*magic bytes*/MIME, tamanho, SHA-256, `ffprobe` com `shell=False` e timeout).
-- `app/subtitles.py`: geração `.srt`/`.ass` com sanitização contra injeção de tags `{...}`.
-- `app/adapters/`: `tts.py` (`edge-tts` PT-BR + `FallbackTtsAdapter`), `transcriber.py` (`faster-whisper` + `ProportionalScriptAligner`), `frame_composer.py` (`PillowFrameComposer` + guard SSRF `validate_composer_url_safe`), `ffmpeg_muxer.py` (`shell=False`, caminho `.ass` sanitizado, `terminate()` real e timeout).
-- `app/r2_client.py`, `app/fallback_zip.py` (manifesto público whitelist sem prompts/style sheets/custos/logs), `app/meta_publisher.py` (bloqueado fora de `production`), `app/db_queue.py` (`PostgresWorkerQueue` + `InMemoryWorkerQueue`), `app/pipeline.py` (checkpoints de job zumbi e trava LGPD entre todas as etapas), `app/publisher_worker.py` (fallback `.ZIP` após 30 min) e `app/health_watchdog.py`.
-- `app/user_messages/catalog.py` incluído em `TARGET_DIRS` de `scripts/check_ux_writing.py`.
+### `packages/shared` & `apps/web`
+- `packages/shared/src/ux_copy/glossary.ts` (`BILLING_COPY`, `CLIENT_PORTAL_COPY`, `NOTIFICATIONS_COPY`, `HELP_COPY`, `COMMAND_PALETTE_COPY`) & `packages/shared/src/contracts/billing.ts` (`formatBrlFromCents`, `filterCommandsForUser`, `getContextualHelpForPath`).
+- Novos componentes transversais integrados ao `AppShell.tsx`: `NotificationBell.tsx`, `ContextualHelpDrawer.tsx` (`?` com checklist, glossário e tour guiado em 4 passos) e `CommandPalette.tsx` (`Ctrl+K` filtrado por permissão, verificação em duas etapas e marca ativa).
+- Novas rotas protegidas: `/faturamento` (exige verificação em duas etapas no `middleware.ts`) e `/portal` (extrato mascarado, conteúdos e comunicados).
+- Testes Vitest: `apps/web/src/__tests__/billing-portal-ux.test.ts`.
 
-### `apps/api`, `packages/shared` & `apps/web`
-- `apps/api/app/modules/calendar/{rules,schemas,router}.py`: agendamento `UTC` + conversão IANA, intervalo mínimo de **3h no feed** (`STORY` isento), janela de silêncio **22:00–07:00**, aviso de feriados nacionais, virada de dia local, bloqueio Meta fora de `production` (protegido por `require_aal2`), fallback `.ZIP` em 30 min e endpoint `/health-alerts`.
-- `apps/api/app/modules/studio/router.py`: novo endpoint `POST /api/v1/studio/render-jobs/{job_id}/cancel`.
-- `apps/api/app/core/postgres_repository.py` & `repository.py`: suporte a agendamentos, mídia, cancelamento de render e heartbeats.
-- `packages/shared/src/ux_copy/glossary.ts` (`CALENDAR_COPY`) & `packages/shared/src/contracts/calendar.ts`.
-- `apps/web/src/app/calendario/page.tsx`, `AppShell.tsx`, `middleware.ts` e `apps/web/src/__tests__/calendar.test.ts`.
-
-## Resultados dos Quality Gates (Fase 5)
+## Resultados dos Quality Gates (Fase 6 — Fechamento P-04)
 
 | Gate | Resultado |
 |---|---|
+| `apps/api` `ruff check` | `[OK]` All checks passed |
+| `apps/api` `mypy app` | `[OK]` Success: no issues found in 59 source files |
+| `apps/api` `pytest tests -v` | `[OK]` 39 passed (incl. `test_postgres_portal_rpcs_live.py` + `test_postgres_repo_live.py` ao vivo) |
 | `apps/worker` `ruff check` | `[OK]` All checks passed |
 | `apps/worker` `mypy app` | `[OK]` Success: no issues found in 19 source files |
-| `apps/worker` `pytest tests -v` | `[OK]` 12 passed (incl. `test_postgres_worker_rpcs_live.py` ao vivo no Supabase) |
-| `apps/api` `ruff check` | `[OK]` All checks passed |
-| `apps/api` `mypy app` | `[OK]` Success: no issues found in 50 source files |
-| `apps/api` `pytest tests -v` | `[OK]` 36 passed (incl. `test_calendar_and_health.py` + `test_postgres_repo_live.py`) |
+| `apps/worker` `pytest tests -v` | `[OK]` 12 passed (incl. `test_postgres_worker_rpcs_live.py` ao vivo) |
 | `pytest supabase/tests/test_rls_live.py -v` | `[OK]` 6 passed (rollback automático) |
 | `python supabase/tests/test_migrations_static.py` | `[OK]` 10 migrations, 27 tables ENABLE+FORCE RLS, 24 SECURITY DEFINER |
 | `pnpm typecheck` | `[OK]` `@gadap/shared` e `@gadap/web` sem erros |
 | `pnpm lint` | `[OK]` No ESLint warnings or errors |
-| `pnpm test` | `[OK]` Vitest `9 passed` (4 suítes) |
-| `pnpm build` | `[OK]` Next.js production build |
-| `python scripts/check_secrets.py --self-test` & `check_secrets.py` | `[OK]` passed (168 files scanned) |
-| `python scripts/check_ux_writing.py --self-test` & `check_ux_writing.py` | `[OK]` passed (33 user-facing files scanned) |
+| `pnpm test` | `[OK]` Vitest `12 passed` (5 suítes) |
+| `pnpm build` | `[OK]` Next.js production build (15 rotas) |
+| `python scripts/check_secrets.py --self-test` & `check_secrets.py` | `[OK]` passed (186 files scanned) |
+| `python scripts/check_ux_writing.py --self-test` & `check_ux_writing.py` | `[OK]` passed (39 user-facing files scanned) |
 
-## Pendências Conhecidas
+## Pendências Operacionais (Pós-MVP)
 
-1. **Confirmar `git push`** para sincronizar `origin/main` (as 10 migrações já estão aplicadas e registradas em `schema_migrations`).
-2. **Stack nativa de mídia no host/container de produção:** `health_check.py --diagnostic --json` reportou `status: DEGRADED` no host Windows Python 3.14 (`ffmpeg`, `ffprobe`, `edge_tts`, `faster_whisper`, `pillow`, `playwright` ausentes; `storage` gravável em `C:\GADAP Insta\tmp\studio`). Para produção, usar container Python 3.12 com `ffmpeg`/`ffprobe` e `requirements-media.txt`.
-3. **Autenticar Cloudflare CLI** (`pnpm run cf -- auth login`) e preencher credenciais externas opcionais (`R2_*`, `META_*`, OAuth Drive/OneDrive, e-mail real).
+1. **Confirmar `git push`** para sincronizar `origin/main` (**10 commits locais** à frente de `origin/main`; as 10 migrações já estão aplicadas e registradas em `schema_migrations`).
+2. **Stack nativa de mídia em produção:** usar container Python 3.12 com `ffmpeg`/`ffprobe` e `apps/worker/requirements-media.txt` (no host Windows Python 3.14, `health_check.py` reporta `DEGRADED` até instalação dos binários).
+3. **Credenciais externas opcionais e Cloudflare CLI:** autenticar `pnpm run cf -- auth login` e preencher `R2_*`, `META_*`, OAuth Drive/OneDrive e driver de e-mail real quando for promover para `staging`/`production`.
+4. **Rotação recomendada de segredos Supabase:** rotacionar senha do PostgreSQL e secret key no painel Supabase antes da entrada em produção (já sinalizado anteriormente).
 
 ## Próximo Passo Recomendado
 
-Iniciar a **Fase 6 — Faturamento & Extratos (`T-07`), Portal do Cliente (RPCs mascaradas + testes de ausência de chaves proibidas), Central de Avisos (Sininho), Ajuda Contextual (`?`), Paleta de Comandos (`Ctrl+K`) e acabamento final P-04**.
+Com todas as Fases **0 a 6** concluídas e auditadas pelos gates P-04, os próximos passos são exclusivamente operacionais: revisar/autorizar `git push`, conectar provedores externos (`R2`, `Meta`, e-mail), empacotar o worker em container Python 3.12 com `ffmpeg` e rodar homologação (`APP_ENV=staging`) antes de liberar `production`.

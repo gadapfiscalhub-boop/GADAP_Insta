@@ -15,8 +15,10 @@ from app.core.logging_sanitizer import SafeAccessLogMiddleware
 from app.core.repository import InMemoryPlatformRepository, PlatformRepository
 from app.core.token_vault import TokenVault
 from app.modules.auth.router import router as auth_router
+from app.modules.billing.router import router as billing_router
 from app.modules.brands.router import router as brands_router
 from app.modules.calendar.router import router as calendar_router
+from app.modules.client_portal.router import router as client_portal_router
 from app.modules.clients_brands.router import router as clients_brands_router
 from app.modules.email_hub.router import router as email_hub_router
 from app.modules.email_hub.service import EmailHubService, seed_builtin_templates
@@ -31,6 +33,7 @@ from app.modules.public_apis.router import router as public_apis_router
 from app.modules.public_apis.service import PublicApiService
 from app.modules.series.router import router as series_router
 from app.modules.studio.router import router as studio_router
+from app.modules.workspace.router import router as workspace_router
 
 
 def create_app(
@@ -110,6 +113,9 @@ def create_app(
     app.include_router(studio_router)
     app.include_router(series_router)
     app.include_router(calendar_router)
+    app.include_router(billing_router)
+    app.include_router(client_portal_router)
+    app.include_router(workspace_router)
 
     return app
 

@@ -175,3 +175,20 @@ HEALTH_META_15D = "A conexão com o Instagram vence em até 15 dias."
 HEALTH_WORKER_STALE = (
     "O serviço de renderização de vídeo não envia sinal de saúde há mais de 10 minutos."
 )
+
+BILLING_ROLE_REQUIRED = (
+    "Esta área é restrita ao Gestor Financeiro, Diretor da Operação ou Administração da Plataforma."
+)
+BILLING_PERIOD_NOT_FOUND = "Período de faturamento não encontrado nesta marca."
+BILLING_PERIOD_CONSOLIDATED_IMMUTABLE = (
+    "Este fechamento já está consolidado e não pode ser recalculado ou alterado."
+)
+BILLING_MONTH_INVALID = "Informe o primeiro dia do mês de competência (ex.: 2026-12-01)."
+BILLING_NO_ELIGIBLE_ITEMS = (
+    "Nenhuma peça elegível encontrada para o mês de competência selecionado."
+)
+NOTIFICATION_NOT_FOUND = "Aviso não encontrado para a marca ativa."
+BILLING_CONSOLIDATED_CLIENT_TITLE = "Fechamento consolidado disponível"
+BILLING_CONSOLIDATED_CLIENT_BODY = (
+    "O extrato mensal consolidado da marca já está disponível para consulta no Portal do Cliente."
+)
