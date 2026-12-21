@@ -6,7 +6,8 @@ Resumo vivo de retomada do projeto. Atualize este arquivo ao final de cada fase 
 
 ## Status Atual
 
-- **Última entrega:** **Empacotamento Python 3.12 + FFmpeg do `apps/worker` (`Dockerfile`, `.dockerignore`, `app/main.py`) + sincronização de `origin/main`** sobre o MVP Completo (Fases 0 a 6, `094fa05`).
+- **Última entrega:** **Cloudflare R2 `gadap-studio-media` provisionado e validado ao vivo (`PUT`/`GET`/`DELETE` SigV4 + regra de limpeza de uploads incompletos em 1 dia)** + empacotamento Python 3.12 + FFmpeg do `apps/worker` (`c2a4b5d`), sobre o MVP Completo (Fases 0 a 6, `094fa05`).
+- **Cloudflare R2 ao vivo:** conta `gadap.fiscal.hub@gmail.com` autenticada via `cf` CLI, bucket `gadap-studio-media` (`ENAM`, `Standard`), token S3 restrito por bucket gravado apenas no `.env` local (gitignored, sem eco de segredos) e smoke test real `PUT`/`GET`/`DELETE` aprovado (`sha_match=True`).
 - **Banco Supabase ao vivo (`PostgreSQL 17.12`):** **10/10 migrações aplicadas** e registradas em `supabase_migrations.schema_migrations`, **`27/27` tabelas `public.*` com `ENABLE + FORCE ROW LEVEL SECURITY`**, **`24` funções `SECURITY DEFINER` auditadas** (17 em `app_private.*` + 7 em `app_worker.*`) e **4 RPCs mascaradas do Portal do Cliente** testadas ao vivo sob `SET LOCAL ROLE authenticated`.
 - **Fases concluídas (MVP Completo):**
   - Fase 0 — Bootstrap, governança P-01 e workflows P-03 (`e09428f`, em `origin/main`).
@@ -55,10 +56,10 @@ Resumo vivo de retomada do projeto. Atualize este arquivo ao final de cada fase 
 
 ## Pendências Operacionais (Ações Manuais do Usuário)
 
-1. **Autenticar Cloudflare CLI e configurar provedores externos:** executar `pnpm run cf -- auth login` e preencher `R2_*`, `META_*`, OAuth Drive/OneDrive e driver de e-mail real ao promover para `staging`/`production`.
-2. **Rotação recomendada de segredos Supabase:** rotacionar senha do PostgreSQL e secret key no painel Supabase antes da entrada em produção (já sinalizado anteriormente).
-3. **Publicar imagem do worker em produção:** fazer build de `apps/worker/Dockerfile` (`python:3.12-slim` + `ffmpeg` + `requirements-media.txt`) no ambiente de destino (`APP_ENV=staging` → `production`).
+1. **Conectar provedores externos opcionais:** preencher `META_*` (Instagram em produção), driver de e-mail real (`Zoho`/`Outlook Graph`/`API transacional`) e OAuth Drive/OneDrive quando desejar ativar em `staging`/`production`.
+2. **Publicar imagem do worker em produção:** fazer build de `apps/worker/Dockerfile` (`python:3.12-slim` + `ffmpeg` + `requirements-media.txt`) no ambiente de destino (`APP_ENV=staging` → `production`).
+3. **Rotação futura de segredos Supabase (recomendada antes de produção):** quando for promover para produção, rotacionar senha do PostgreSQL e secret key no painel Supabase.
 
 ## Próximo Passo Recomendado
 
-Com o repositório sincronizado em `origin/main` e o `Dockerfile` Python 3.12 + FFmpeg pronto, executar a homologação (`APP_ENV=staging`) com os provedores externos reais configurados e rotacionar as credenciais do Supabase antes de ativar `production`.
+Com Supabase (`10/10` migrações, `27/27` RLS), Cloudflare R2 (`gadap-studio-media` testado ao vivo) e `origin/main` sincronizados, o próximo passo é configurar os provedores externos (`e-mail`, `Meta`) e subir o ambiente `APP_ENV=staging` com o container `apps/worker/Dockerfile`.
