@@ -13,8 +13,9 @@
 | Repositório remoto | `https://github.com/gadapfiscalhub-boop/GADAP_Insta.git` | Branch `main`; commits locais até aprovação explícita de `git push` |
 | Node / pnpm | `v24.14.1` / `10.1.0` | Monorepo gerenciado por `pnpm` workspace |
 | Python | `3.14.4` | Scripts em `scripts/` apenas stdlib; venv isolado para `apps/api` e `apps/worker` |
-| FFmpeg / ffprobe | Não instalado no host | Instalar antes da Fase 5; adapter mockável para testes unitários/CI |
-| Supabase CLI / Docker | Não instalados no host | **Fase 1** entrega migrações SQL puras + suíte de testes pronta para rodar assim que `.env` for configurado |
+| FFmpeg / ffprobe | Não instalado no host | Instalar antes da Fase 5; adapters mockáveis para testes unitários/CI |
+| Motor de Vídeo Programático | `edge-tts`, `faster-whisper`, `Pillow`/`av`/`playwright` não instalados no host | Venv isolado em `apps/worker` (Python 3.12 se `ctranslate2`/`av` não tiverem wheel `cp314` Windows), `health_check.py` pré-flight e adapters plugáveis/mockáveis |
+| Supabase (PostgreSQL 17.12) | **Conectado e 8/8 migrações aplicadas ao vivo** | `26/26` tabelas com `ENABLE + FORCE RLS`; `6/6` testes `test_rls_live.py` aprovados |
 | Provedor de e-mail | `@zohomail.com` ou `@outlook.com` | `EmailTransportAdapter` plugável com 3 drivers: `smtp_tls` (Zoho Mail / SMTP genérico), `microsoft_graph_oauth2` (Outlook/M365 — evita Basic Auth descontinuado) e `api_transactional` (ZeptoMail / Resend / SES) |
 
 ---
@@ -28,7 +29,7 @@ flowchart LR
     WEB -->|"Auth / MFA / RPCs Seguras"| SB["Supabase<br/>(PostgreSQL + RLS + Auth)"]
     API --> SB
     API -->|"APIs Públicas c/ Cache"| PUB["BrasilAPI / OpenCEP / ViaCEP / IBGE"]
-    API -->|"Jobs & Fila"| WORKER["Worker Python + FFmpeg<br/>(apps/worker)"]
+    API -->|"Jobs & Fila"| WORKER["Worker Python<br/>(Edge TTS + Faster-Whisper + Composer + FFmpeg)"]
     WORKER -->|"Validação Real / Renders / .ZIP"| R2["Cloudflare R2<br/>(Retenção Programada)"]
     WORKER -->|"Publicação Idempotente (só prod)"| META["Meta Graph API"]
     API -->|"Central de E-mail (Adapter)"| MAIL["Zoho / Outlook Graph / API Transacional"]
@@ -74,15 +75,29 @@ flowchart LR
 ### Fase 4 — Estúdio de Produção & Revisão (`T-01–06`), Agentes/QA e Séries (`T-10`)
 - Multi-formato (`REEL`, `CAROUSEL`, `IMAGE`, `STORY`) com rascunho local particionado por `draft:{user_id}:{brand_profile_id}:{item_id}`.
 - Concorrência otimista (`version`, `409 Conflict`).
-- Rascunho econômico `540×960` sem acionar lip-sync pago antes da Aprovação 1.
+- Esquema validado **`style_sheet.json`** (Pydantic v2 + tabela opcional `brand_style_sheets` com `brand_profile_id NOT NULL` e `ENABLE + FORCE RLS`) e ingestão de 2–3 Reels de referência em `style_references/` para geração de Folha de Estilo (conteúdo interno, invisível ao Portal do Cliente).
+- Endpoint de **preview programático (`POST /api/v1/studio/items/{id}/preview`)** enfileirando render econômico **`540×960` (`ECONOMY_540X960`)** com retenção R2 de **30 dias**, sem acionar render final `1080×1920` ou lip-sync pago antes da Aprovação 1.
 - Agentes de produção (`AG-01`..`AG-04`) e verificação automatizada (`QA-02`/`QA-03`), overlay de crop/safe zones e validação `recap`/`cliffhanger` antes da Aprovação 2 (prompts/logs invisíveis ao Portal do Cliente).
 - Aprovação dupla + `strict_four_eyes` + invalidação de `snapshot_hash` pós-edição + cancelamento real de jobs em fila/execução.
 - Séries & Temporadas: bíblia da temporada, referências visuais ancoradas, `recap`/`cliffhanger`, alerta controlado no episódio seguinte e agendamento encadeado.
 
-### Fase 5 — Worker Python + FFmpeg, Cloudflare R2, Calendário (`T-09`) e Meta + Fallback `.ZIP`
+### Fase 5 — Worker Python + Motor de Vídeo Programático (Reels), Cloudflare R2, Calendário (`T-09`) e Meta + Fallback `.ZIP`
+- **Motor de Vídeo Programático (Reels 9:16, open-source / custo SaaS zero)** — 4 ferramentas base atrás de adapters plugáveis e mockáveis (`TtsAdapter`, `TranscriberAdapter`, `FrameComposerAdapter`, `FfmpegMuxerAdapter`):
+  - **Edge TTS (`edge-tts`)**: síntese de voz neural em PT-BR a partir do roteiro aprovado.
+  - **Whisper (`faster-whisper`)**: transcrição do áudio gerado ou enviado pelo usuário com timestamps por palavra para legendas dinâmicas (`.srt` / `.ass` / JSON).
+  - **HyperFrames / Camada Programática de Composição de Frames** (`Pillow` + filtros FFmpeg; adapter opcional HTML/Playwright): slides 9:16, animações de texto, overlays de marca, safe zones e transições dirigidas por `style_sheet.json`.
+  - **FFmpeg**: corte, mixagem de áudio/trilha, aplicação das legendas estilizadas, compilação dos frames e exportação em MP4 (`H.264`, `AAC`, `30fps`) em dois perfis governados: **`540×960` (`ECONOMY_540X960`)** pré-Aprovação 1 e **`1080×1920` (`FINAL_PAID`)** somente pós-Aprovação 1 (trava garantida pelo trigger de `render_jobs`).
+- **Isolamento Multi-Tenant de Diretórios por Marca** sob raiz configurável `STUDIO_STORAGE_ROOT` (ex.: `/storage/studio/{brand_id}/` em container ou `./tmp/studio/{brand_id}/` local), validação estrita anti-path traversal (`Path.resolve()`), limpeza obrigatória de `temp_work/` em bloco `finally:` e persistência durável no **Cloudflare R2** (`brands/{brand_profile_id}/...`):
+  - `raw_media/` — vídeos brutos, áudios enviados, fotos de obra/produto.
+  - `style_references/` — 2 a 3 Reels de referência para extração de estilo.
+  - `style_sheets/` — JSON/Markdown da Folha de Estilo gerada pela IA (estritamente interno).
+  - `temp_work/` — intermediários (áudio TTS, `.srt`/`.ass`, frames), limpos após render, cancelamento ou erro.
+  - `exports/` — MP4 finais prontos para upload no R2 e vínculo ao Calendário de Publicações.
+- **Script de Health-Check (`apps/worker/scripts/health_check.py`)**: valida `ffmpeg`, `ffprobe`, `edge-tts`, `faster-whisper`, composer de frames e permissão de escrita em `STUDIO_STORAGE_ROOT`, alimentando `health_heartbeats` (alerta watchdog > 10 min).
 - Validação real de mídia pré-fila (Regra #6): *magic bytes*/MIME real, tamanho, duração máxima, codec e proporção via `ffprobe` com timeout rígido.
-- Proteção contra job zumbi (Regra #2) + monitoramento de cancelamento com `terminate()` no processo FFmpeg (Regra #3).
-- Retenção Cloudflare R2: prévias 30 dias, brutos 90 dias pós-publicação, pacotes finais (`.ZIP` + mídia final + manifesto público sem prompts/custos/logs) 24 meses; `audit_logs` e extratos fechados permanentes.
+- Trava LGPD de voz/imagem (`lgpd_consents`) verificada antes de síntese/publicação com identidade de cliente.
+- Proteção contra job zumbi (Regra #2): revalidação de `snapshot_hash`, `version` e cancelamento entre **cada etapa** do pipeline (TTS → Whisper → Frames → FFmpeg → R2), mais `terminate()` real no processo FFmpeg (Regra #3) e consumo atômico do Budget Cap (Regra #4).
+- Retenção Cloudflare R2: prévias 30 dias, brutos 90 dias pós-publicação, pacotes finais (`.ZIP` + mídia final + manifesto público sem prompts/style sheets/custos/logs) 24 meses; `audit_logs` e extratos fechados permanentes.
 - Calendário de Publicações: `UTC` no banco, exibição no fuso da marca, intervalo mínimo de 3h no feed, janela de silêncio 22:00–07:00, aviso de feriados e virada de dia no fuso local (Regra #7).
 - Meta Graph API idempotente (bloqueada fora de `production`), fallback automático `.ZIP` em 30 min (`FAILED_FALLBACK`).
 - Saúde & Alertas Proativos: token Meta (15d, 7d, 24h), worker FFmpeg parado > 10 min, API pública com 3 falhas consecutivas.
@@ -97,7 +112,7 @@ flowchart LR
 
 ---
 
-## 4. Registro de Auditoria Preventiva (P-03) — 9 Riscos Mitigados
+## 4. Registro de Auditoria Preventiva (P-03) — 12 Riscos Mitigados
 
 | # | Risco Identificado | Severidade | Mitigação Incorporada |
 |---|---|---|---|
@@ -110,3 +125,6 @@ flowchart LR
 | 7 | Vazamento de token de convite em logs/payload | Alto | DTO `extra="forbid"`, `SHA-256(token)`, expiração curta e proibição de logar query string/token |
 | 8 | Vazamento entre abas, `localStorage` e cache SSR na troca de marca | Alto | `draft:{user}:{brand}:{item}`, `BroadcastChannel('gadap-brand-context')`, `X-Brand-Profile-Id`, `router.refresh()` e `cache: 'no-store'` |
 | 9 | Códigos internos/enums escapando por API/e-mails/sininho/ajuda | Médio | `scripts/check_ux_writing.py` ampliado para UI, mensagens user-facing da API, templates de e-mail, avisos e ajuda |
+| 10 | Render `1080×1920` disparado antes da Aprovação 1 ou durante edição (job zumbi / desperdício) | Alto | Perfis `ECONOMY_540X960` (pré-Aprovação 1) vs `FINAL_PAID` (pós-Aprovação 1) + checkpoint de `snapshot_hash`/`version` entre cada etapa (TTS → Whisper → Frames → FFmpeg → R2) + `terminate()` |
+| 11 | Vazamento cross-brand em `/storage/studio/{brand_id}/` ou acúmulo em `temp_work/` | Alto | `brand_id` validado via `require_brand_context`, `Path.resolve()` anti-traversal, limpeza obrigatória de `temp_work/` em `finally:` e persistência durável apenas no R2 escopado por marca |
+| 12 | Wheels nativos (`ctranslate2`/`av`/`ffmpeg`) indisponíveis no Windows Python 3.14 | Médio | `apps/worker/scripts/health_check.py` pré-flight, venv isolado do worker (Python 3.12 se necessário) e adapters mockáveis para CI/testes offline |

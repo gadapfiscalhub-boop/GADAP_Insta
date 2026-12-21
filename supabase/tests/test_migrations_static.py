@@ -50,15 +50,15 @@ def fail(errors: list[str], msg: str) -> None:
     errors.append(msg)
 
 
-def check_migrations() -> tuple[list[str], int, int]:
+def check_migrations() -> tuple[list[str], int, int, int]:
     errors: list[str] = []
 
     if not MIGRATIONS_DIR.exists():
-        return ([f"Migrations directory missing: {MIGRATIONS_DIR}"], 0, 0)
+        return ([f"Migrations directory missing: {MIGRATIONS_DIR}"], 0, 0, 0)
 
     files = sorted(MIGRATIONS_DIR.glob("*.sql"))
-    if len(files) != 7:
-        fail(errors, f"Expected 7 migration files, found {len(files)}")
+    if len(files) < 7:
+        fail(errors, f"Expected at least 7 migration files, found {len(files)}")
 
     full_sql_parts: list[str] = []
     tables_created: list[str] = []
@@ -163,6 +163,7 @@ def check_migrations() -> tuple[list[str], int, int]:
     # Check key governance invariants
     required_snippets: tuple[tuple[str, str], ...] = (
         ("audit_logs immutable trigger", r"CREATE\s+TRIGGER\s+trg_audit_logs_immutable"),
+        ("audit_logs authenticated select/insert grant", r"GRANT\s+SELECT\s*,\s*INSERT\s+ON\s+public\.audit_logs\s+TO\s+authenticated"),
         ("audit_logs revoke update/delete", r"REVOKE\s+UPDATE\s*,\s*DELETE\s*,\s*TRUNCATE\s+ON\s+public\.audit_logs"),
         ("strict_four_eyes check", r"strict_four_eyes\s+violation"),
         ("zombie job check", r"zombie\s+job\s+rejected"),
@@ -178,11 +179,11 @@ def check_migrations() -> tuple[list[str], int, int]:
         if not re.search(pattern, full_sql, re.IGNORECASE):
             fail(errors, f"Missing required governance invariant: {label}")
 
-    return errors, len(tables_created), sec_def_count
+    return errors, len(files), len(tables_created), sec_def_count
 
 
 def main() -> int:
-    errors, table_count, sec_def_count = check_migrations()
+    errors, migration_count, table_count, sec_def_count = check_migrations()
     if errors:
         print("[FAIL] Supabase static migration verification failed:", file=sys.stderr)
         for err in errors:
@@ -191,7 +192,7 @@ def main() -> int:
 
     print(
         f"[OK] test_migrations_static.py passed "
-        f"(7 migrations, {table_count} tables with ENABLE+FORCE RLS, {sec_def_count} SECURITY DEFINER functions audited)."
+        f"({migration_count} migrations, {table_count} tables with ENABLE+FORCE RLS, {sec_def_count} SECURITY DEFINER functions audited)."
     )
     return 0
 
