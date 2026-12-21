@@ -6,7 +6,7 @@ Resumo vivo de retomada do projeto. Atualize este arquivo ao final de cada fase 
 
 ## Status Atual
 
-- **Última entrega:** **8/8 migrações aplicadas ao vivo no Supabase (`PostgreSQL 17.12`)** com `26/26` tabelas `ENABLE + FORCE RLS`, **`6/6` testes ao vivo `test_rls_live.py` aprovados**, e incorporação do **Motor de Vídeo Programático (Reels)** ao Plano Mestre ([docs/implementation_plan.md](docs/implementation_plan.md)).
+- **Última entrega:** **8/8 migrações aplicadas ao vivo no Supabase (`PostgreSQL 17.12`)** com `26/26` tabelas `ENABLE + FORCE RLS`, **`6/6` testes ao vivo `test_rls_live.py` aprovados**, e **Auditoria P-03 completa do Plano Mestre** ([docs/implementation_plan.md](docs/implementation_plan.md) — **16 riscos mitigados**, Marco 3.5 `PostgresPlatformRepository` e **Motor de Vídeo Programático Reels** incorporados).
 - **Fases concluídas:**
   - Fase 0 — Bootstrap, governança permanente (P-01) e workflows (P-03) (`e09428f`, em `origin/main`).
   - Fase 1 — Migrações Supabase (`0001`–`0008`, RLS, `aal2`, `audit_logs` imutável, RPCs mascaradas e grants mínimos `authenticated`) — **aplicadas e validadas ao vivo no Supabase**.
