@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.requests import Request
+from starlette.responses import Response
 
 from app.core.config import Settings
+from app.core.db import current_rls_claims
 from app.core.logging_sanitizer import SafeAccessLogMiddleware
 from app.core.repository import InMemoryPlatformRepository, PlatformRepository
 from app.core.token_vault import TokenVault
@@ -23,6 +28,8 @@ from app.modules.platform_admin.session_revoker import (
 )
 from app.modules.public_apis.router import router as public_apis_router
 from app.modules.public_apis.service import PublicApiService
+from app.modules.series.router import router as series_router
+from app.modules.studio.router import router as studio_router
 
 
 def create_app(
@@ -84,12 +91,23 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok", "app_env": resolved_settings.app_env}
 
+    @app.middleware("http")
+    async def reset_rls_claims_middleware(request: Request, call_next: Any) -> Response:
+        current_rls_claims.set(None)
+        try:
+            response: Response = await call_next(request)
+            return response
+        finally:
+            current_rls_claims.set(None)
+
     app.include_router(auth_router)
     app.include_router(brands_router)
     app.include_router(platform_admin_router)
     app.include_router(email_hub_router)
     app.include_router(clients_brands_router)
     app.include_router(public_apis_router)
+    app.include_router(studio_router)
+    app.include_router(series_router)
 
     return app
 

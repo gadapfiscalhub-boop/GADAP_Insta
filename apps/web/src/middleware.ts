@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const PROTECTED_PREFIXES = [
   "/selecionar-marca",
+  "/estudio",
+  "/series",
   "/clientes-marcas",
   "/administracao",
 ];
@@ -76,6 +78,8 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/selecionar-marca/:path*",
+    "/estudio/:path*",
+    "/series/:path*",
     "/clientes-marcas/:path*",
     "/administracao/:path*",
     "/acesso/:path*",

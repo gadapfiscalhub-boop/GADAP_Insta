@@ -99,3 +99,35 @@ CLIENT_PORTAL_FORBIDDEN = "Esta operação é restrita à equipe interna da oper
 PUBLIC_CNPJ_INVALID = "Informe um CNPJ válido com 14 caracteres alfanuméricos sem pontuação."
 PUBLIC_CEP_INVALID = "Informe um CEP válido com 8 dígitos."
 PUBLIC_UF_INVALID = "Informe uma UF válida com 2 letras."
+
+OPTIMISTIC_CONFLICT = (
+    "Este conteúdo foi atualizado por outra pessoa. "
+    "Recarregue para ver a versão mais recente."
+)
+STRICT_FOUR_EYES_VIOLATION = (
+    "A revisão por duas pessoas distintas está ativa para esta marca: "
+    "o aprovador final deve ser diferente do revisor editorial."
+)
+FINAL_APPROVAL_REQUIRES_EDITORIAL = (
+    "A aprovação visual exige aprovação editorial prévia da mesma versão."
+)
+FINAL_RENDER_REQUIRES_EDITORIAL = (
+    "A renderização final exige aprovação editorial prévia. "
+    "Use a prévia econômica antes da revisão."
+)
+LGPD_CONSENT_REQUIRED_FOR_RENDER = (
+    "Esta peça exige consentimento LGPD ativo de imagem ou voz antes da renderização final."
+)
+EPISODE_RECAP_REQUIRED = (
+    "Episódios seguintes precisam de resumo de retomada antes da aprovação visual."
+)
+CONTENT_NOT_FOUND = "Peça de conteúdo não encontrada nesta marca."
+SEASON_NOT_FOUND = "Temporada não encontrada nesta marca."
+EPISODE_NOT_FOUND = "Episódio não encontrado nesta marca."
+STYLE_SHEET_NOT_FOUND = "Folha de estilo não encontrada nesta marca."
+APPROVAL_ROLE_REQUIRED = "Seu perfil não possui permissão para esta etapa de aprovação."
+INVALID_STATE_TRANSITION = "Esta transição de etapa não é permitida no estado atual da peça."
+RENDER_CANCELLED_ON_EDIT = (
+    "Processamento cancelado automaticamente porque a peça foi alterada."
+)
+NEXT_EPISODE_ALERT_TITLE = "Continuidade de episódio requer revisão"

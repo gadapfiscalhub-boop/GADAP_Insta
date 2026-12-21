@@ -124,3 +124,28 @@ export const CLIENTS_BRANDS_COPY = {
     "Ao encerrar a marca, agendamentos futuros e processamentos ativos serão cancelados, integrações serão revogadas e sessões ativas serão encerradas. O Histórico de Auditoria e os extratos consolidados permanecem preservados.",
   offboardConfirmLabel: "Confirmar encerramento da marca",
 } as const;
+
+export const STUDIO_COPY = {
+  pageTitle: "Estúdio de Produção & Revisão",
+  pageSubtitle:
+    "Criação multi-formato, folha de estilo, prévia econômica 540×960, verificação automática de qualidade e aprovação dupla.",
+  styleSheetTitle: "Folha de Estilo da Marca",
+  styleSheetIntegrityNotice:
+    "Alterar a folha de estilo ou o texto após aprovação invalida a versão protegida, retorna a peça para Rascunho e pausa agendamentos.",
+  previewActionLabel: "Gerar prévia econômica (540×960)",
+  finalRenderActionLabel: "Solicitar render final (1080×1920)",
+  assistantTitle: "Assistente de Produção & Qualidade",
+  safeZoneLabel: "Margem segura 9:16",
+  draftSavedNotice: "Rascunho local salvo de forma isolada nesta marca.",
+  optimisticConflictNotice:
+    "Este conteúdo foi atualizado por outra pessoa. Recarregue para ver a versão mais recente.",
+} as const;
+
+export const SERIES_COPY = {
+  pageTitle: "Séries & Temporadas",
+  pageSubtitle:
+    "Bíblia da temporada, referências visuais ancoradas, resumo de retomada, gancho final e ordem encadeada.",
+  nextEpisodeAlertBanner:
+    "O gancho final do episódio anterior foi atualizado. Revise a retomada antes de aprovar.",
+  chainedOrderTitle: "Ordem encadeada de publicação",
+} as const;

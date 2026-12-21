@@ -57,6 +57,18 @@ export function AppShell({
                 Marcas
               </Link>
               <Link
+                href={MODULE_COPY.studio.path}
+                className="font-medium text-slate-600 hover:text-slate-900"
+              >
+                Estúdio
+              </Link>
+              <Link
+                href={MODULE_COPY.series.path}
+                className="font-medium text-slate-600 hover:text-slate-900"
+              >
+                Séries
+              </Link>
+              <Link
                 href={MODULE_COPY.clientsBrands.path}
                 className="font-medium text-slate-600 hover:text-slate-900"
               >

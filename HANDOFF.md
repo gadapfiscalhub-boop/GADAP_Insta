@@ -6,64 +6,58 @@ Resumo vivo de retomada do projeto. Atualize este arquivo ao final de cada fase 
 
 ## Status Atual
 
-- **Última entrega:** **8/8 migrações aplicadas ao vivo no Supabase (`PostgreSQL 17.12`)** com `26/26` tabelas `ENABLE + FORCE RLS`, **`6/6` testes ao vivo `test_rls_live.py` aprovados**, e **Auditoria P-03 completa do Plano Mestre** ([docs/implementation_plan.md](docs/implementation_plan.md) — **16 riscos mitigados**, Marco 3.5 `PostgresPlatformRepository` e **Motor de Vídeo Programático Reels** incorporados).
+- **Última entrega:** **Marco 3.5 (`PostgresPlatformRepository` com RLS JWT real) + Fase 4 (`Estúdio de Produção & Revisão`, `brand_style_sheets` / `style_sheet.json`, Preview `540×960`, Agentes/QA internos, Aprovação Dupla + `strict_four_eyes` e `Séries & Temporadas`)**.
+- **Banco Supabase ao vivo (`PostgreSQL 17.12`):** **9/9 migrações aplicadas** e registradas em `supabase_migrations.schema_migrations`, **`27/27` tabelas `public.*` com `ENABLE + FORCE ROW LEVEL SECURITY`**, `17` funções `SECURITY DEFINER` auditadas.
 - **Fases concluídas:**
-  - Fase 0 — Bootstrap, governança permanente (P-01) e workflows (P-03) (`e09428f`, em `origin/main`).
-  - Fase 1 — Migrações Supabase (`0001`–`0008`, RLS, `aal2`, `audit_logs` imutável, RPCs mascaradas e grants mínimos `authenticated`) — **aplicadas e validadas ao vivo no Supabase**.
-  - Fase 2 — Acesso, MFA `aal2`, troca limpa de marca, Administração da Plataforma e Central de E-mail (`f7eec50`, commit local).
-  - Fase 3 — Clientes & Marcas, LGPD, Budget Cap atômico, APIs públicas gratuitas, R2 SigV4 e offboarding limpo (`c9f3a23`, commit local).
-  - Extras concluídos: chaves modernas Supabase `publishable`/`secret`/`JWKS ES256` (`33a8401`) e CLI oficial Cloudflare `cf v1.2.0` (`a3a2447`).
-- **Branch / Remoto:** `main` → `https://gadapfiscalhub-boop/GADAP_Insta.git` (commits locais pendentes de `git push`).
+  - Fase 0 — Bootstrap, governança P-01 e workflows P-03 (`e09428f`, em `origin/main`).
+  - Fase 1 — Migrações Supabase `0001`–`0008` + `0009` (`27/27` RLS, `6/6` live tests).
+  - Fase 2 — Acesso, MFA `aal2`, troca limpa de marca, Administração da Plataforma e Central de E-mail (`f7eec50`).
+  - Fase 3 — Clientes & Marcas, LGPD, Budget Cap atômico, APIs públicas, R2 SigV4, offboarding limpo (`c9f3a23`).
+  - Extras: chaves modernas Supabase `publishable`/`secret`/`JWKS ES256` (`33a8401`) e Cloudflare CLI `cf v1.2.0` (`a3a2447`).
+  - **Marco 3.5 + Fase 4** — concluídos e validados localmente + ao vivo no Supabase (commit local desta entrega, sem `git push`).
 
-## Banco Supabase ao Vivo (`PostgreSQL 17.12`)
+## Principais Entregas — Marco 3.5 + Fase 4
 
-- **Migrações registradas em `supabase_migrations.schema_migrations` (8/8):**
-  - `20261219170001_core_auth_rbac_brands`
-  - `20261219170002_audit_logs_immutable`
-  - `20261219170003_content_series_approvals`
-  - `20261219170004_jobs_calendar_media_lgpd`
-  - `20261219170005_billing_snapshots_client_rpcs`
-  - `20261219170006_email_hub_notifications_health`
-  - `20261219170007_rls_policies_and_aal2`
-  - `20261220141500_grant_authenticated_privileges` *(nova — grants explícitos `authenticated`, `anon` revogado, `audit_logs` somente `SELECT, INSERT`)*
-- **Auditoria pós-aplicação:** `26/26` tabelas `public.*` com `ENABLE + FORCE ROW LEVEL SECURITY`, `17` funções `app_private`, `4` RPCs mascaradas (`get_client_portal_*`).
-- **Suíte ao vivo `pytest supabase/tests/test_rls_live.py -v`:** **`6 passed`** (todos em transações com rollback — zero lixo no banco):
-  - `test_cross_brand_isolation` — PASSED
-  - `test_aal2_required_for_admin_and_finance` — PASSED
-  - `test_audit_logs_immutable` — PASSED
-  - `test_strict_four_eyes_and_invalidation_cascade` — PASSED
-  - `test_billing_freeze_and_client_portal_masking` — PASSED
-  - `test_timezone_rollover_utc_to_sao_paulo` — PASSED
+### Banco de Dados (Supabase ao Vivo)
+- `supabase/migrations/20261221063500_brand_style_sheets_and_snapshot_guard.sql` — tabela interna `public.brand_style_sheets` (`ENABLE + FORCE RLS`, `anon` e `CLIENTE_PORTAL` bloqueados), colunas `style_sheet_id` / `style_sheet_hash` em `public.content_items` e trigger `app_private.enforce_content_governance()` estendido para invalidar `snapshot_hash` e pausar/cancelar jobs quando o estilo mudar pós-aprovação (Risco P-03 #14).
 
-> **Segurança:** ZERO credenciais neste arquivo. `.env` e `apps/web/.env.local` permanecem ignorados pelo Git. Recomenda-se rotacionar a senha do banco e a `SUPABASE_SECRET_KEY` no painel do Supabase após os testes iniciais.
+### `apps/api` (FastAPI)
+- `apps/api/app/core/db.py` & `apps/api/app/core/postgres_repository.py` — `ContextVar` `current_rls_claims`, `rls_cursor` e `PostgresPlatformRepository` propagando claims JWT reais sob `SET LOCAL ROLE authenticated` (sem bypass `service_role`) + middleware de reset por request em `main.py` (Risco P-03 #13).
+- `apps/api/app/core/repository.py` — `OptimisticConflictError` + coleções e invariantes da Fase 4 (invalidação pós-edição e de `style_sheet_hash`, cascata `PAUSED_ON_EDIT` / `CANCELLED`).
+- `apps/api/app/core/user_messages/catalog.py` — mensagens PT-BR executivas para conflito `409`, `strict_four_eyes`, LGPD e continuidade de episódios.
+- `apps/api/app/modules/studio/{style_sheet,schemas,agents,router}.py` — esquema `style_sheet.json` (Pydantic v2 + hash SHA-256), CRUD multi-formato com `409 Conflict`, aprovação dupla + `strict_four_eyes`, preview econômico `ECONOMY_540X960`, render final `FINAL_PAID` (travado antes da Aprovação 1 + trava LGPD + Budget Cap atômico) e agentes/QA internos (`AG-01`..`AG-04`, `QA-02`, `QA-03`).
+- `apps/api/app/modules/series/{schemas,router}.py` — temporadas, bíblia, referências visuais ancoradas, episódios com `recap`/`cliffhanger`, alerta controlado no episódio seguinte (`client_visible = false`) e ordem encadeada.
+- Testes: `test_postgres_repo_live.py` (ao vivo no Supabase com rollback), `test_studio_workflow_and_agents.py` e `test_series_and_seasons.py`.
 
-## Atualização do Plano Mestre — Motor de Vídeo Programático (Reels)
+### `packages/shared` & `apps/web`
+- `packages/shared/src/ux_copy/glossary.ts` & `packages/shared/src/contracts/studio.ts` — copy executivo PT-BR (`STUDIO_COPY`, `SERIES_COPY`) e adaptadores wire → UI sem vazar códigos internos.
+- `apps/web/src/app/estudio/page.tsx` — Estúdio multi-formato com rascunho local isolado (`draft:{userId}:{brandId}:{itemId}`), folha de estilo, prévia econômica `540×960`, render final `1080×1920`, QA e aprovação dupla.
+- `apps/web/src/app/series/page.tsx` — Séries & Temporadas com ordem encadeada e alerta controlado de continuidade.
+- `apps/web/src/components/layout/AppShell.tsx` e `apps/web/src/middleware.ts` — navegação e proteção para `/estudio` e `/series`.
+- `apps/web/src/__tests__/studio-series.test.ts` — testes Vitest dos contratos de Estúdio e Séries.
 
-- Adicionado a [docs/implementation_plan.md](docs/implementation_plan.md) (Fases 4 e 5 + Riscos P-03 #10–#12):
-  - Pipeline gratuito/open-source: `edge-tts` → `faster-whisper` → camada programática de frames (`HyperFrames` / `Pillow` + filtros FFmpeg) → `ffmpeg` (H.264/AAC/30fps).
-  - Isolamento por marca em `STUDIO_STORAGE_ROOT/{brand_id}/` (`raw_media/`, `style_references/`, `style_sheets/`, `temp_work/`, `exports/`) com limpeza em `finally:` e persistência no Cloudflare R2.
-  - Esquema `style_sheet.json`, endpoint de preview econômico (`540×960`, pré-Aprovação 1) e script `apps/worker/scripts/health_check.py`.
-- **Diagnóstico atual do host (Windows, Python 3.14.4):** `ffmpeg`/`ffprobe`, `edge_tts`, `faster_whisper`, `PIL`, `av`, `playwright`, `numpy` ainda **não** estão instalados no ambiente local.
-
-## Resultados dos Quality Gates
+## Resultados dos Quality Gates (Marco 3.5 + Fase 4)
 
 | Gate | Resultado |
 |---|---|
-| `pytest supabase/tests/test_rls_live.py -v` (Supabase real) | `[OK]` 6 passed |
-| `python supabase/tests/test_migrations_static.py` | `[OK]` 8 migrations, 26 tables ENABLE+FORCE RLS, 16 SECURITY DEFINER |
-| `python scripts/check_secrets.py --self-test` & `check_secrets.py` | `[OK]` passed |
-| `python scripts/check_ux_writing.py --self-test` & `check_ux_writing.py` | `[OK]` passed |
-| `ruff` / `mypy` / `pytest` (`apps/api`, última execução em `33a8401`) | `[OK]` 37 files clean, 31 passed |
-| `pnpm typecheck` / `lint` / `test` / `build` (última execução em `33a8401`) | `[OK]` 4 passed Vitest, Next.js build 10 rotas |
+| `ruff check --config apps/api/pyproject.toml apps/api` | `[OK]` All checks passed |
+| `mypy --config-file apps/api/pyproject.toml apps/api/app` | `[OK]` Success: no issues found in 46 source files |
+| `pytest -c apps/api/pyproject.toml apps/api/tests -v` | `[OK]` 34 passed (incl. `test_postgres_repo_live.py` ao vivo no Supabase) |
+| `pytest supabase/tests/test_rls_live.py -v` | `[OK]` 6 passed (rollback automático) |
+| `python supabase/tests/test_migrations_static.py` | `[OK]` 9 migrations, 27 tables ENABLE+FORCE RLS, 17 SECURITY DEFINER |
+| `pnpm typecheck` | `[OK]` `@gadap/shared` e `@gadap/web` sem erros |
+| `pnpm lint` | `[OK]` No ESLint warnings or errors |
+| `pnpm test` | `[OK]` Vitest `6 passed` (3 suítes) |
+| `pnpm build` | `[OK]` Next.js 15.2.8 build de produção (12 rotas) |
+| `python scripts/check_secrets.py --self-test` & `check_secrets.py` | `[OK]` passed (130 files scanned) |
+| `python scripts/check_ux_writing.py --self-test` & `check_ux_writing.py` | `[OK]` passed (29 user-facing files scanned) |
 
 ## Pendências Conhecidas
 
-1. **Confirmar `git push`** para sincronizar `origin/main` com os commits locais (as migrações já foram aplicadas no Supabase e registradas em `schema_migrations`).
-2. **Autenticar Cloudflare CLI** (`pnpm run cf -- auth login`) e preencher credenciais externas opcionais (`R2_*`, `META_*`, OAuth Drive/OneDrive, e-mail real).
-3. **Dependências de vídeo do host** (`ffmpeg`, `ffprobe` e venv isolado para `apps/worker` — avaliar Python 3.12 caso `ctranslate2`/`av` não tenham wheel `cp314` Windows).
+1. **Confirmar `git push`** para sincronizar `origin/main` (as 9 migrações já estão aplicadas e registradas em `schema_migrations`).
+2. **Dependências de mídia do host para Fase 5:** `ffmpeg`, `ffprobe`, `edge-tts`, `faster-whisper`, `Pillow`/`av` (avaliar venv Python 3.12 para `apps/worker` caso `ctranslate2`/`av` não tenham wheel `cp314` Windows).
+3. **Autenticar Cloudflare CLI** (`pnpm run cf -- auth login`) e preencher credenciais externas opcionais (`R2_*`, `META_*`, OAuth Drive/OneDrive, e-mail real).
 
 ## Próximo Passo Recomendado
 
-Aprovar o plano atualizado e indicar a ordem de execução desejada:
-1. Seguir a sequência **Fase 4 → Fase 5** (Estúdio de Produção + `style_sheet.json` + preview `540×960` → Worker de Vídeo Programático + Calendário + Meta/Fallback `.ZIP`), **ou**
-2. Fazer primeiro o bootstrap de `apps/worker` (`health_check.py`, esquema `style_sheet.json` e serviço assíncrono com adapters mockáveis).
+Iniciar a **Fase 5 — Worker Python + Motor de Vídeo Programático (Reels: `edge-tts`, `faster-whisper`, Frame Composer, `ffmpeg` com `shell=False` e `health_check.py`), isolamento `/storage/studio/{brand_id}/`, role mínima `gadap_worker` / RPCs `FOR UPDATE SKIP LOCKED`, Calendário de Publicações (`UTC` + 3h + janela de silêncio + feriados) e Meta Graph API + Fallback `.ZIP` em 30 min**.

@@ -12,6 +12,7 @@ from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.config import Settings
+from app.core.db import current_rls_claims
 from app.core.repository import PlatformRepository
 from app.core.user_messages import catalog as msg
 
@@ -221,6 +222,10 @@ def get_current_principal(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=msg.AUTH_SESSION_REVOKED,
         )
+
+    current_rls_claims.set(
+        {"sub": str(user_id), "aal": aal, "role": "authenticated"}
+    )
 
     return AuthPrincipal(
         user_id=user_id,

@@ -25,6 +25,10 @@ def brand_local_month_iso(event_utc: datetime, tz_name: str) -> str:
     return local_dt.replace(day=1).date().isoformat()
 
 
+class OptimisticConflictError(Exception):
+    """Raised when expected_version does not match current persisted version."""
+
+
 class PlatformRepository(Protocol):
     # Users & memberships
     def get_user_profile(self, user_id: UUID) -> dict[str, Any] | None: ...
@@ -123,6 +127,35 @@ class PlatformRepository(Protocol):
     def record_provider_failure(self, service_name: str, error_msg: str) -> dict[str, Any]: ...
     def get_heartbeat(self, service_name: str) -> dict[str, Any] | None: ...
 
+    # Phase 4: Style sheets, seasons, episodes, content items & agent runs
+    def list_style_sheets(self, brand_profile_id: UUID) -> list[dict[str, Any]]: ...
+    def get_style_sheet(self, sheet_id: UUID) -> dict[str, Any] | None: ...
+    def create_style_sheet(self, data: dict[str, Any]) -> dict[str, Any]: ...
+    def update_style_sheet(
+        self, sheet_id: UUID, *, expected_version: int, updates: dict[str, Any]
+    ) -> dict[str, Any] | None: ...
+    def list_seasons(self, brand_profile_id: UUID) -> list[dict[str, Any]]: ...
+    def get_season(self, season_id: UUID) -> dict[str, Any] | None: ...
+    def create_season(self, data: dict[str, Any]) -> dict[str, Any]: ...
+    def update_season(
+        self, season_id: UUID, *, expected_version: int, updates: dict[str, Any]
+    ) -> dict[str, Any] | None: ...
+    def list_episodes(self, season_id: UUID) -> list[dict[str, Any]]: ...
+    def get_episode(self, episode_id: UUID) -> dict[str, Any] | None: ...
+    def create_episode(self, data: dict[str, Any]) -> dict[str, Any]: ...
+    def update_episode(
+        self, episode_id: UUID, *, expected_version: int, updates: dict[str, Any]
+    ) -> dict[str, Any] | None: ...
+    def list_content_items(self, brand_profile_id: UUID) -> list[dict[str, Any]]: ...
+    def get_content_item(self, item_id: UUID) -> dict[str, Any] | None: ...
+    def create_content_item(self, data: dict[str, Any]) -> dict[str, Any]: ...
+    def update_content_item(
+        self, item_id: UUID, *, expected_version: int, updates: dict[str, Any]
+    ) -> dict[str, Any] | None: ...
+    def list_render_jobs_for_item(self, content_item_id: UUID) -> list[dict[str, Any]]: ...
+    def create_agent_run(self, data: dict[str, Any]) -> dict[str, Any]: ...
+    def list_agent_runs(self, content_item_id: UUID) -> list[dict[str, Any]]: ...
+
     # Invites (SHA-256 token_hash only)
     def create_invite(self, data: dict[str, Any]) -> dict[str, Any]: ...
     def get_invite(self, invite_id: UUID) -> dict[str, Any] | None: ...
@@ -216,6 +249,13 @@ class InMemoryPlatformRepository:
         self.notifications: list[dict[str, Any]] = []
         self.external_api_cache: dict[str, dict[str, Any]] = {}
         self.health_heartbeats: dict[str, dict[str, Any]] = {}
+
+        # Phase 4 collections
+        self.style_sheets: dict[UUID, dict[str, Any]] = {}
+        self.seasons: dict[UUID, dict[str, Any]] = {}
+        self.episodes: dict[UUID, dict[str, Any]] = {}
+        self.content_items: dict[UUID, dict[str, Any]] = {}
+        self.agent_runs: list[dict[str, Any]] = []
 
     # -- Audit immutability guard ------------------------------------------------
     def update_audit_log(self, *_args: Any, **_kwargs: Any) -> None:
@@ -692,6 +732,7 @@ class InMemoryPlatformRepository:
         record = {
             "id": sid,
             "brand_profile_id": data["brand_profile_id"],
+            "content_item_id": data.get("content_item_id"),
             "status": data.get("status", "SCHEDULED"),
             "scheduled_at_utc": data.get("scheduled_at_utc", utcnow() + timedelta(days=1)),
         }
@@ -721,8 +762,15 @@ class InMemoryPlatformRepository:
         record = {
             "id": jid,
             "brand_profile_id": data["brand_profile_id"],
+            "content_item_id": data.get("content_item_id"),
+            "job_tier": data.get("job_tier", "ECONOMY_540X960"),
+            "snapshot_hash": data.get("snapshot_hash"),
+            "content_version": int(data.get("content_version", 1)),
             "status": data.get("status", "QUEUED"),
             "cancel_reason": None,
+            "requested_by": data.get("requested_by"),
+            "created_at": utcnow(),
+            "updated_at": utcnow(),
         }
         self.render_jobs[jid] = record
         return copy.deepcopy(record)
@@ -830,6 +878,297 @@ class InMemoryPlatformRepository:
     def get_heartbeat(self, service_name: str) -> dict[str, Any] | None:
         entry = self.health_heartbeats.get(service_name)
         return copy.deepcopy(entry) if entry else None
+
+    # -- Phase 4: Style sheets, seasons, episodes, content items & agent runs ----
+    def list_style_sheets(self, brand_profile_id: UUID) -> list[dict[str, Any]]:
+        rows = [
+            copy.deepcopy(s)
+            for s in self.style_sheets.values()
+            if s["brand_profile_id"] == brand_profile_id
+        ]
+        rows.sort(key=lambda r: r["updated_at"], reverse=True)
+        return rows
+
+    def get_style_sheet(self, sheet_id: UUID) -> dict[str, Any] | None:
+        s = self.style_sheets.get(sheet_id)
+        return copy.deepcopy(s) if s else None
+
+    def create_style_sheet(self, data: dict[str, Any]) -> dict[str, Any]:
+        now = utcnow()
+        sid = data.get("id") or uuid4()
+        record: dict[str, Any] = {
+            "id": sid,
+            "brand_profile_id": data["brand_profile_id"],
+            "name": data["name"],
+            "version": 1,
+            "style_sheet_json": copy.deepcopy(data["style_sheet_json"]),
+            "style_sheet_hash": data["style_sheet_hash"],
+            "reference_media_keys": list(data.get("reference_media_keys", [])),
+            "is_active": bool(data.get("is_active", True)),
+            "created_by": data.get("created_by"),
+            "created_at": now,
+            "updated_at": now,
+        }
+        self.style_sheets[sid] = record
+        return copy.deepcopy(record)
+
+    def update_style_sheet(
+        self, sheet_id: UUID, *, expected_version: int, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        record = self.style_sheets.get(sheet_id)
+        if not record:
+            return None
+        if int(record["version"]) != expected_version:
+            raise OptimisticConflictError("style_sheet_version_conflict")
+        for key, value in updates.items():
+            if key in record and key not in ("id", "brand_profile_id", "version"):
+                record[key] = copy.deepcopy(value)
+        record["version"] = int(record["version"]) + 1
+        record["updated_at"] = utcnow()
+        return copy.deepcopy(record)
+
+    def list_seasons(self, brand_profile_id: UUID) -> list[dict[str, Any]]:
+        rows = [
+            copy.deepcopy(s)
+            for s in self.seasons.values()
+            if s["brand_profile_id"] == brand_profile_id
+        ]
+        rows.sort(key=lambda r: (r["season_number"], r["title"]))
+        return rows
+
+    def get_season(self, season_id: UUID) -> dict[str, Any] | None:
+        s = self.seasons.get(season_id)
+        return copy.deepcopy(s) if s else None
+
+    def create_season(self, data: dict[str, Any]) -> dict[str, Any]:
+        now = utcnow()
+        sid = data.get("id") or uuid4()
+        record: dict[str, Any] = {
+            "id": sid,
+            "brand_profile_id": data["brand_profile_id"],
+            "title": data["title"],
+            "season_number": int(data.get("season_number", 1)),
+            "bible_markdown": data.get("bible_markdown", ""),
+            "anchored_visual_refs": copy.deepcopy(data.get("anchored_visual_refs", [])),
+            "status": data.get("status", "ACTIVE"),
+            "version": 1,
+            "created_by": data.get("created_by"),
+            "created_at": now,
+            "updated_at": now,
+        }
+        self.seasons[sid] = record
+        return copy.deepcopy(record)
+
+    def update_season(
+        self, season_id: UUID, *, expected_version: int, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        record = self.seasons.get(season_id)
+        if not record:
+            return None
+        if int(record["version"]) != expected_version:
+            raise OptimisticConflictError("season_version_conflict")
+        for key, value in updates.items():
+            if key in record and key not in ("id", "brand_profile_id", "version"):
+                record[key] = copy.deepcopy(value)
+        record["version"] = int(record["version"]) + 1
+        record["updated_at"] = utcnow()
+        return copy.deepcopy(record)
+
+    def list_episodes(self, season_id: UUID) -> list[dict[str, Any]]:
+        rows = [
+            copy.deepcopy(e) for e in self.episodes.values() if e["season_id"] == season_id
+        ]
+        rows.sort(key=lambda r: (r["chained_publish_order"], r["episode_number"]))
+        return rows
+
+    def get_episode(self, episode_id: UUID) -> dict[str, Any] | None:
+        e = self.episodes.get(episode_id)
+        return copy.deepcopy(e) if e else None
+
+    def create_episode(self, data: dict[str, Any]) -> dict[str, Any]:
+        now = utcnow()
+        eid = data.get("id") or uuid4()
+        ep_num = int(data["episode_number"])
+        record: dict[str, Any] = {
+            "id": eid,
+            "brand_profile_id": data["brand_profile_id"],
+            "season_id": data["season_id"],
+            "episode_number": ep_num,
+            "title": data["title"],
+            "recap_text": data.get("recap_text", ""),
+            "cliffhanger_text": data.get("cliffhanger_text", ""),
+            "next_episode_alert_active": False,
+            "next_episode_alert_reason": None,
+            "chained_publish_order": int(data.get("chained_publish_order", ep_num)),
+            "version": 1,
+            "created_at": now,
+            "updated_at": now,
+        }
+        self.episodes[eid] = record
+        return copy.deepcopy(record)
+
+    def update_episode(
+        self, episode_id: UUID, *, expected_version: int, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        record = self.episodes.get(episode_id)
+        if not record:
+            return None
+        if int(record["version"]) != expected_version:
+            raise OptimisticConflictError("episode_version_conflict")
+        for key, value in updates.items():
+            if key in record and key not in ("id", "brand_profile_id", "season_id", "version"):
+                record[key] = value
+        record["version"] = int(record["version"]) + 1
+        record["updated_at"] = utcnow()
+        return copy.deepcopy(record)
+
+    def list_content_items(self, brand_profile_id: UUID) -> list[dict[str, Any]]:
+        rows = [
+            copy.deepcopy(c)
+            for c in self.content_items.values()
+            if c["brand_profile_id"] == brand_profile_id and not c.get("is_archived", False)
+        ]
+        rows.sort(key=lambda r: r["updated_at"], reverse=True)
+        return rows
+
+    def get_content_item(self, item_id: UUID) -> dict[str, Any] | None:
+        c = self.content_items.get(item_id)
+        return copy.deepcopy(c) if c else None
+
+    def create_content_item(self, data: dict[str, Any]) -> dict[str, Any]:
+        now = utcnow()
+        cid = data.get("id") or uuid4()
+        record: dict[str, Any] = {
+            "id": cid,
+            "brand_profile_id": data["brand_profile_id"],
+            "season_id": data.get("season_id"),
+            "episode_id": data.get("episode_id"),
+            "format": data["format"],
+            "title": data["title"],
+            "script_body": data.get("script_body", ""),
+            "caption_body": data.get("caption_body", ""),
+            "crop_safe_zone_config": copy.deepcopy(data.get("crop_safe_zone_config", {})),
+            "style_sheet_id": data.get("style_sheet_id"),
+            "style_sheet_hash": data.get("style_sheet_hash"),
+            "status": "DRAFT",
+            "version": 1,
+            "snapshot_hash": None,
+            "editorial_approved_by": None,
+            "editorial_approved_at": None,
+            "final_approved_by": None,
+            "final_approved_at": None,
+            "published_at": None,
+            "requires_voice_or_image_consent": bool(
+                data.get("requires_voice_or_image_consent", False)
+            ),
+            "is_archived": False,
+            "created_by": data.get("created_by"),
+            "created_at": now,
+            "updated_at": now,
+        }
+        self.content_items[cid] = record
+        return copy.deepcopy(record)
+
+    def _cascade_content_invalidation(self, item_id: UUID) -> None:
+        now = utcnow()
+        for sched in self.schedules.values():
+            if sched.get("content_item_id") == item_id and sched["status"] in (
+                "SCHEDULED",
+                "PUBLISHING",
+            ):
+                sched["status"] = "PAUSED_ON_EDIT"
+        for job in self.render_jobs.values():
+            if job.get("content_item_id") == item_id and job["status"] in (
+                "QUEUED",
+                "RUNNING",
+            ):
+                job["status"] = "CANCELLED"
+                job["cancel_reason"] = "CONTENT_EDITED_OR_ARCHIVED"
+                job["updated_at"] = now
+
+    def update_content_item(
+        self, item_id: UUID, *, expected_version: int, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        record = self.content_items.get(item_id)
+        if not record:
+            return None
+        if int(record["version"]) != expected_version:
+            raise OptimisticConflictError("content_item_version_conflict")
+
+        editorial_fields = (
+            "title",
+            "script_body",
+            "caption_body",
+            "format",
+            "crop_safe_zone_config",
+            "style_sheet_id",
+            "style_sheet_hash",
+        )
+        old_snapshot = record.get("snapshot_hash")
+        old_status = record.get("status")
+        old_archived = bool(record.get("is_archived", False))
+
+        editorial_changed = any(
+            field in updates and updates[field] != record.get(field) for field in editorial_fields
+        )
+        for key, value in updates.items():
+            if key in record and key not in ("id", "brand_profile_id", "version"):
+                record[key] = copy.deepcopy(value)
+
+        if editorial_changed and (
+            old_snapshot is not None
+            or old_status in ("PENDING_EDITORIAL", "PENDING_FINAL", "PUBLISHED")
+        ):
+            record["snapshot_hash"] = None
+            record["editorial_approved_by"] = None
+            record["editorial_approved_at"] = None
+            record["final_approved_by"] = None
+            record["final_approved_at"] = None
+            record["status"] = "DRAFT"
+            self._cascade_content_invalidation(item_id)
+        elif not old_archived and bool(record.get("is_archived", False)):
+            self._cascade_content_invalidation(item_id)
+
+        record["version"] = int(record["version"]) + 1
+        record["updated_at"] = utcnow()
+        return copy.deepcopy(record)
+
+    def list_render_jobs_for_item(self, content_item_id: UUID) -> list[dict[str, Any]]:
+        rows = [
+            copy.deepcopy(j)
+            for j in self.render_jobs.values()
+            if j.get("content_item_id") == content_item_id
+        ]
+        rows.sort(key=lambda r: r.get("created_at", utcnow()), reverse=True)
+        return rows
+
+    def create_agent_run(self, data: dict[str, Any]) -> dict[str, Any]:
+        record: dict[str, Any] = {
+            "id": uuid4(),
+            "brand_profile_id": data["brand_profile_id"],
+            "content_item_id": data["content_item_id"],
+            "agent_code": data["agent_code"],
+            "prompt_text": data.get("prompt_text", ""),
+            "output_payload": copy.deepcopy(data.get("output_payload", {})),
+            "qa_passed": data.get("qa_passed"),
+            "token_input_count": int(data.get("token_input_count", 0)),
+            "token_output_count": int(data.get("token_output_count", 0)),
+            "internal_cost_cents": int(data.get("internal_cost_cents", 0)),
+            "technical_logs": data.get("technical_logs"),
+            "executed_by": data.get("executed_by"),
+            "created_at": utcnow(),
+        }
+        self.agent_runs.append(record)
+        return copy.deepcopy(record)
+
+    def list_agent_runs(self, content_item_id: UUID) -> list[dict[str, Any]]:
+        rows = [
+            copy.deepcopy(r)
+            for r in self.agent_runs
+            if r["content_item_id"] == content_item_id
+        ]
+        rows.sort(key=lambda r: r["created_at"], reverse=True)
+        return rows
 
     # -- Invites -----------------------------------------------------------------
     def create_invite(self, data: dict[str, Any]) -> dict[str, Any]:
