@@ -16,6 +16,7 @@ from app.core.repository import InMemoryPlatformRepository, PlatformRepository
 from app.core.token_vault import TokenVault
 from app.modules.auth.router import router as auth_router
 from app.modules.brands.router import router as brands_router
+from app.modules.calendar.router import router as calendar_router
 from app.modules.clients_brands.router import router as clients_brands_router
 from app.modules.email_hub.router import router as email_hub_router
 from app.modules.email_hub.service import EmailHubService, seed_builtin_templates
@@ -108,6 +109,7 @@ def create_app(
     app.include_router(public_apis_router)
     app.include_router(studio_router)
     app.include_router(series_router)
+    app.include_router(calendar_router)
 
     return app
 

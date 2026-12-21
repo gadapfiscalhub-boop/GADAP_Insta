@@ -61,7 +61,15 @@ def find_unprotected_sensitive_routes(app: FastAPI) -> tuple[int, list[str]]:
             or "/integrations" in path
             or path.endswith("/offboard")
         )
-        if not (is_admin or is_protected_invite or is_sensitive_client_brand):
+        is_sensitive_calendar = path.startswith("/api/v1/calendar/") and path.endswith(
+            "/publish-now"
+        )
+        if not (
+            is_admin
+            or is_protected_invite
+            or is_sensitive_client_brand
+            or is_sensitive_calendar
+        ):
             continue
         inspected += 1
         calls = _collect_dependency_calls(route.dependant)

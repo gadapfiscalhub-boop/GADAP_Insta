@@ -6,6 +6,7 @@ const PROTECTED_PREFIXES = [
   "/selecionar-marca",
   "/estudio",
   "/series",
+  "/calendario",
   "/clientes-marcas",
   "/administracao",
 ];
@@ -80,6 +81,7 @@ export const config = {
     "/selecionar-marca/:path*",
     "/estudio/:path*",
     "/series/:path*",
+    "/calendario/:path*",
     "/clientes-marcas/:path*",
     "/administracao/:path*",
     "/acesso/:path*",

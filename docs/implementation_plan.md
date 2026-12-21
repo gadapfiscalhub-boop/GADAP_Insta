@@ -15,7 +15,7 @@
 | Python | `3.14.4` | Scripts em `scripts/` apenas stdlib; venv isolado para `apps/api` e `apps/worker` |
 | FFmpeg / ffprobe | Não instalado no host | Instalar antes da Fase 5; adapters mockáveis para testes unitários/CI |
 | Motor de Vídeo Programático | `edge-tts`, `faster-whisper`, `Pillow`/`av`/`playwright` não instalados no host | Venv isolado em `apps/worker` (Python 3.12 se `ctranslate2`/`av` não tiverem wheel `cp314` Windows), `health_check.py` pré-flight e adapters plugáveis/mockáveis |
-| Supabase (PostgreSQL 17.12) | **Conectado e 8/8 migrações aplicadas ao vivo** | `26/26` tabelas com `ENABLE + FORCE RLS`; `6/6` testes `test_rls_live.py` aprovados |
+| Supabase (PostgreSQL 17.12) | **Conectado e 10/10 migrações aplicadas ao vivo** | `27/27` tabelas com `ENABLE + FORCE RLS`; `24` funções `SECURITY DEFINER`; `6/6` testes `test_rls_live.py` aprovados |
 | Provedor de e-mail | `@zohomail.com` ou `@outlook.com` | `EmailTransportAdapter` plugável com 3 drivers: `smtp_tls` (Zoho Mail / SMTP genérico), `microsoft_graph_oauth2` (Outlook/M365 — evita Basic Auth descontinuado) e `api_transactional` (ZeptoMail / Resend / SES) |
 
 ---
@@ -74,11 +74,11 @@ flowchart LR
 - Upload direto pré-assinado no R2 (SigV4, TTL 5–15 min escopado por marca) + CLI oficial Cloudflare **`cf v1.2.0`** instalado no workspace + conectores OAuth opcionais Google Drive / OneDrive somente leitura restritos à pasta da marca/projeto (cofre Fernet).
 - Offboarding limpo (Regra #8): cancela agendamentos futuros e jobs ativos, revoga tokens Meta/Drive/OneDrive, encerra sessões e preserva histórico e `audit_logs`.
 
-### Marco 3.5 — Pré-requisito da Fase 4/5: Persistência Real (`PostgresPlatformRepository`)
-- Implementar `PostgresPlatformRepository` em `apps/api/app/core/repository.py` utilizando `rls_transaction` (`SET LOCAL ROLE authenticated` + propagação de `request.jwt.claims` em `apps/api/app/core/db.py`), garantindo que `apps/api` e `apps/worker` compartilhem as tabelas reais (`content_items`, `render_jobs`, `media_assets`, `lgpd_consents`, `health_heartbeats`, `audit_logs`) no Supabase sob `FORCE RLS`.
-- Manter `InMemoryPlatformRepository` exclusivamente para testes unitários offline.
+### Marco 3.5 — Pré-requisito da Fase 4/5: Persistência Real (`PostgresPlatformRepository`) ✅
+- Implementado `PostgresPlatformRepository` em `apps/api/app/core/postgres_repository.py` utilizando `rls_cursor` (`SET LOCAL ROLE authenticated` + propagação de `request.jwt.claims` em `apps/api/app/core/db.py`), garantindo compartilhamento real das tabelas sob `FORCE RLS`.
+- `InMemoryPlatformRepository` mantido exclusivamente para testes unitários offline.
 
-### Fase 4 — Estúdio de Produção & Revisão (`T-01–06`), Agentes/QA e Séries (`T-10`)
+### Fase 4 — Estúdio de Produção & Revisão (`T-01–06`), Agentes/QA e Séries (`T-10`) ✅
 - Multi-formato (`REEL`, `CAROUSEL`, `IMAGE`, `STORY`) com rascunho local particionado por `draft:{user_id}:{brand_profile_id}:{item_id}`.
 - Concorrência otimista (`version`, `409 Conflict`).
 - Esquema validado **`style_sheet.json`** (Pydantic v2 + tabela opcional `brand_style_sheets` com `brand_profile_id NOT NULL` e `ENABLE + FORCE RLS`) e ingestão de 2–3 Reels de referência em `style_references/` para geração de Folha de Estilo (conteúdo interno, invisível ao Portal do Cliente). **Integridade:** o hash/versão imutável do `style_sheet` entra no cálculo de `snapshot_hash` e é persistido na peça (em `crop_safe_zone_config` ou coluna dedicada em migração `0009` vigiada por `app_private.enforce_content_governance()`), garantindo que qualquer alteração de estilo pós-aprovação invalide o `snapshot_hash` e pause agendamentos em `PAUSED_ON_EDIT`.
@@ -87,7 +87,7 @@ flowchart LR
 - Aprovação dupla + `strict_four_eyes` + invalidação de `snapshot_hash` pós-edição + cancelamento real de jobs em fila/execução.
 - Séries & Temporadas: bíblia da temporada, referências visuais ancoradas, `recap`/`cliffhanger`, alerta controlado no episódio seguinte e agendamento encadeado.
 
-### Fase 5 — Worker Python + Motor de Vídeo Programático (Reels), Cloudflare R2, Calendário (`T-09`) e Meta + Fallback `.ZIP`
+### Fase 5 — Worker Python + Motor de Vídeo Programático (Reels), Cloudflare R2, Calendário (`T-09`) e Meta + Fallback `.ZIP` ✅
 - **Motor de Vídeo Programático (Reels 9:16, open-source / custo SaaS zero)** — 4 ferramentas base atrás de adapters plugáveis e mockáveis (`TtsAdapter`, `TranscriberAdapter`, `FrameComposerAdapter`, `FfmpegMuxerAdapter`):
   - **Edge TTS (`edge-tts`)**: síntese de voz neural em PT-BR a partir do roteiro aprovado, com fallback no `TtsAdapter` (áudio enviado em `raw_media/` ou TTS local offline como `piper-tts`) caso o endpoint público sofra indisponibilidade ou limite de taxa.
   - **Whisper (`faster-whisper`)**: transcrição do áudio gerado ou enviado pelo usuário com timestamps por palavra para legendas dinâmicas (`.srt` / `.ass` / JSON).

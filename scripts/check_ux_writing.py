@@ -19,6 +19,7 @@ TARGET_DIRS = (
     ROOT / "apps" / "web" / "src",
     ROOT / "apps" / "api" / "app" / "modules" / "email_hub" / "templates",
     ROOT / "apps" / "api" / "app" / "core" / "user_messages",
+    ROOT / "apps" / "worker" / "app" / "user_messages",
     ROOT / "packages" / "shared" / "src" / "ux_copy",
 )
 

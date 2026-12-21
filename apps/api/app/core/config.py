@@ -69,6 +69,13 @@ class Settings(BaseSettings):
     # Public APIs caching & proactive health alerts
     public_api_failure_alert_threshold: int = 3
     public_api_cache_ttl_seconds: int = 86400
+    worker_heartbeat_timeout_seconds: int = 600
+
+    # Meta Graph API (blocked outside production; 30-min fallback .ZIP)
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+    meta_graph_api_version: str = "v21.0"
+    meta_fallback_zip_after_minutes: int = 30
 
     cors_origins: str = "http://localhost:3000"
 

@@ -99,13 +99,22 @@ class PlatformRepository(Protocol):
     ) -> dict[str, Any] | None: ...
     def revoke_all_brand_integrations(self, brand_profile_id: UUID) -> list[dict[str, Any]]: ...
 
-    # Schedules & render jobs (for clean offboarding cascade)
+    # Schedules & render jobs (for clean offboarding cascade & Calendar)
     def create_schedule(self, data: dict[str, Any]) -> dict[str, Any]: ...
+    def get_schedule(self, schedule_id: UUID) -> dict[str, Any] | None: ...
+    def update_schedule(
+        self, schedule_id: UUID, updates: dict[str, Any]
+    ) -> dict[str, Any] | None: ...
     def list_schedules(self, brand_profile_id: UUID) -> list[dict[str, Any]]: ...
     def cancel_future_schedules(self, brand_profile_id: UUID) -> int: ...
     def create_render_job(self, data: dict[str, Any]) -> dict[str, Any]: ...
+    def get_render_job(self, job_id: UUID) -> dict[str, Any] | None: ...
+    def cancel_render_job(self, job_id: UUID, reason: str) -> dict[str, Any] | None: ...
     def list_render_jobs(self, brand_profile_id: UUID) -> list[dict[str, Any]]: ...
     def cancel_active_render_jobs(self, brand_profile_id: UUID, reason: str) -> int: ...
+    def create_media_asset(self, data: dict[str, Any]) -> dict[str, Any]: ...
+    def get_media_asset(self, asset_id: UUID) -> dict[str, Any] | None: ...
+    def list_media_assets(self, brand_profile_id: UUID) -> list[dict[str, Any]]: ...
 
     # Notifications (client_visible defaults to False)
     def create_notification(self, data: dict[str, Any]) -> dict[str, Any]: ...
@@ -126,6 +135,7 @@ class PlatformRepository(Protocol):
     def record_provider_success(self, service_name: str) -> dict[str, Any]: ...
     def record_provider_failure(self, service_name: str, error_msg: str) -> dict[str, Any]: ...
     def get_heartbeat(self, service_name: str) -> dict[str, Any] | None: ...
+    def list_heartbeats(self) -> list[dict[str, Any]]: ...
 
     # Phase 4: Style sheets, seasons, episodes, content items & agent runs
     def list_style_sheets(self, brand_profile_id: UUID) -> list[dict[str, Any]]: ...
@@ -246,6 +256,7 @@ class InMemoryPlatformRepository:
         self.brand_integrations: dict[tuple[UUID, str], dict[str, Any]] = {}
         self.schedules: dict[UUID, dict[str, Any]] = {}
         self.render_jobs: dict[UUID, dict[str, Any]] = {}
+        self.media_assets: dict[UUID, dict[str, Any]] = {}
         self.notifications: list[dict[str, Any]] = []
         self.external_api_cache: dict[str, dict[str, Any]] = {}
         self.health_heartbeats: dict[str, dict[str, Any]] = {}
@@ -726,25 +737,65 @@ class InMemoryPlatformRepository:
                 revoked.append(copy.deepcopy(item))
         return revoked
 
-    # -- Schedules & render jobs (for clean offboarding cascade) -----------------
+    # -- Schedules & render jobs (for clean offboarding cascade & Calendar) ------
     def create_schedule(self, data: dict[str, Any]) -> dict[str, Any]:
+        content_item_id = data.get("content_item_id")
+        if content_item_id is not None and content_item_id in self.content_items:
+            item = self.content_items[content_item_id]
+            if data.get("status", "SCHEDULED") == "SCHEDULED":
+                if (
+                    not item.get("editorial_approved_by")
+                    or not item.get("final_approved_by")
+                    or not item.get("snapshot_hash")
+                ):
+                    raise ValueError("scheduling_requires_double_approval")
+                if data.get("snapshot_hash") and data["snapshot_hash"] != item.get("snapshot_hash"):
+                    raise ValueError("schedule_snapshot_mismatch")
+        now = utcnow()
         sid = data.get("id") or uuid4()
-        record = {
+        record: dict[str, Any] = {
             "id": sid,
             "brand_profile_id": data["brand_profile_id"],
-            "content_item_id": data.get("content_item_id"),
+            "content_item_id": content_item_id,
             "status": data.get("status", "SCHEDULED"),
-            "scheduled_at_utc": data.get("scheduled_at_utc", utcnow() + timedelta(days=1)),
+            "scheduled_at_utc": data.get("scheduled_at_utc", now + timedelta(days=1)),
+            "idempotency_key": data.get("idempotency_key") or f"sched_{sid}",
+            "snapshot_hash": data.get("snapshot_hash"),
+            "first_failed_at": data.get("first_failed_at"),
+            "last_error_code": data.get("last_error_code"),
+            "fallback_zip_asset_id": data.get("fallback_zip_asset_id"),
+            "published_external_id": data.get("published_external_id"),
+            "created_by": data.get("created_by"),
+            "created_at": now,
+            "updated_at": now,
         }
         self.schedules[sid] = record
         return copy.deepcopy(record)
 
+    def get_schedule(self, schedule_id: UUID) -> dict[str, Any] | None:
+        sched = self.schedules.get(schedule_id)
+        return copy.deepcopy(sched) if sched else None
+
+    def update_schedule(
+        self, schedule_id: UUID, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        sched = self.schedules.get(schedule_id)
+        if not sched:
+            return None
+        for key, value in updates.items():
+            if key in sched and key not in ("id", "brand_profile_id", "created_at"):
+                sched[key] = copy.deepcopy(value)
+        sched["updated_at"] = utcnow()
+        return copy.deepcopy(sched)
+
     def list_schedules(self, brand_profile_id: UUID) -> list[dict[str, Any]]:
-        return [
+        rows = [
             copy.deepcopy(s)
             for s in self.schedules.values()
             if s["brand_profile_id"] == brand_profile_id
         ]
+        rows.sort(key=lambda r: r["scheduled_at_utc"])
+        return rows
 
     def cancel_future_schedules(self, brand_profile_id: UUID) -> int:
         count = 0
@@ -754,6 +805,7 @@ class InMemoryPlatformRepository:
                 and s["status"] in ("SCHEDULED", "PUBLISHING", "PAUSED_ON_EDIT")
             ):
                 s["status"] = "CANCELLED"
+                s["updated_at"] = utcnow()
                 count += 1
         return count
 
@@ -768,12 +820,29 @@ class InMemoryPlatformRepository:
             "content_version": int(data.get("content_version", 1)),
             "status": data.get("status", "QUEUED"),
             "cancel_reason": None,
+            "cancelled_at": None,
             "requested_by": data.get("requested_by"),
             "created_at": utcnow(),
             "updated_at": utcnow(),
         }
         self.render_jobs[jid] = record
         return copy.deepcopy(record)
+
+    def get_render_job(self, job_id: UUID) -> dict[str, Any] | None:
+        job = self.render_jobs.get(job_id)
+        return copy.deepcopy(job) if job else None
+
+    def cancel_render_job(self, job_id: UUID, reason: str) -> dict[str, Any] | None:
+        job = self.render_jobs.get(job_id)
+        if not job:
+            return None
+        if job["status"] in ("QUEUED", "RUNNING"):
+            now = utcnow()
+            job["status"] = "CANCELLED"
+            job["cancel_reason"] = reason
+            job["cancelled_at"] = now
+            job["updated_at"] = now
+        return copy.deepcopy(job)
 
     def list_render_jobs(self, brand_profile_id: UUID) -> list[dict[str, Any]]:
         return [
@@ -793,6 +862,40 @@ class InMemoryPlatformRepository:
                 j["cancel_reason"] = reason
                 count += 1
         return count
+
+    def create_media_asset(self, data: dict[str, Any]) -> dict[str, Any]:
+        aid = data.get("id") or uuid4()
+        record: dict[str, Any] = {
+            "id": aid,
+            "brand_profile_id": data["brand_profile_id"],
+            "content_item_id": data.get("content_item_id"),
+            "r2_key": data["r2_key"],
+            "retention_class": data.get("retention_class", "FINAL_PACKAGE_24M"),
+            "expires_at": data.get("expires_at"),
+            "detected_mime": data.get("detected_mime", "application/zip"),
+            "file_size_bytes": int(data.get("file_size_bytes", 1)),
+            "duration_seconds": data.get("duration_seconds"),
+            "codec": data.get("codec"),
+            "width": data.get("width"),
+            "height": data.get("height"),
+            "sha256_checksum": data["sha256_checksum"],
+            "public_manifest": copy.deepcopy(data.get("public_manifest", {})),
+            "created_by": data.get("created_by"),
+            "created_at": utcnow(),
+        }
+        self.media_assets[aid] = record
+        return copy.deepcopy(record)
+
+    def get_media_asset(self, asset_id: UUID) -> dict[str, Any] | None:
+        asset = self.media_assets.get(asset_id)
+        return copy.deepcopy(asset) if asset else None
+
+    def list_media_assets(self, brand_profile_id: UUID) -> list[dict[str, Any]]:
+        return [
+            copy.deepcopy(a)
+            for a in self.media_assets.values()
+            if a["brand_profile_id"] == brand_profile_id
+        ]
 
     # -- Notifications -----------------------------------------------------------
     def create_notification(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -878,6 +981,9 @@ class InMemoryPlatformRepository:
     def get_heartbeat(self, service_name: str) -> dict[str, Any] | None:
         entry = self.health_heartbeats.get(service_name)
         return copy.deepcopy(entry) if entry else None
+
+    def list_heartbeats(self) -> list[dict[str, Any]]:
+        return [copy.deepcopy(h) for h in self.health_heartbeats.values()]
 
     # -- Phase 4: Style sheets, seasons, episodes, content items & agent runs ----
     def list_style_sheets(self, brand_profile_id: UUID) -> list[dict[str, Any]]:

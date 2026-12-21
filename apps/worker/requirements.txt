@@ -1,0 +1,10 @@
+# Core runtime dependencies for GADAP Studio Worker (pure-Python / universal wheels)
+pydantic>=2.9,<3
+pydantic-settings>=2.5,<3
+httpx>=0.27,<1
+psycopg[binary]>=3.2,<4
+
+# Dev & verification gates
+pytest>=8.3,<10
+ruff>=0.6,<1
+mypy>=1.11,<2

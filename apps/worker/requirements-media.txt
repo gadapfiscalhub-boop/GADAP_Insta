@@ -1,0 +1,8 @@
+# Optional native media dependencies for production Reel rendering.
+# Note: On Windows Python 3.14, native wheels for ctranslate2/av may be unavailable.
+# For production containers, use Python 3.12 slim with system `ffmpeg` and `ffprobe`.
+edge-tts>=6.1
+faster-whisper>=1.0
+Pillow>=10.4
+# Optional HTML/Playwright frame composer adapter (strictly SSRF-guarded):
+# playwright>=1.48

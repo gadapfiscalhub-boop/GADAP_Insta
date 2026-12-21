@@ -131,3 +131,47 @@ RENDER_CANCELLED_ON_EDIT = (
     "Processamento cancelado automaticamente porque a peça foi alterada."
 )
 NEXT_EPISODE_ALERT_TITLE = "Continuidade de episódio requer revisão"
+
+SCHEDULE_NOT_FOUND = "Agendamento não encontrado nesta marca."
+SCHEDULE_REQUIRES_DOUBLE_APPROVAL = (
+    "O agendamento exige aprovação editorial e aprovação visual válidas da mesma versão."
+)
+SCHEDULE_MIN_FEED_INTERVAL = (
+    "Respeite o intervalo mínimo de 3 horas entre publicações no feed desta marca."
+)
+SCHEDULE_QUIET_HOURS_CONFIRMATION = (
+    "Este horário está dentro da janela de silêncio (22:00 às 07:00 no fuso da marca). "
+    "Confirme expressamente para continuar."
+)
+SCHEDULE_QUIET_HOURS_WARNING = (
+    "Atenção: publicação agendada na janela de silêncio (22:00 às 07:00 no fuso da marca)."
+)
+SCHEDULE_HOLIDAY_WARNING = "Atenção: a data selecionada coincide com um feriado nacional."
+SCHEDULE_DAY_ROLLOVER_WARNING = (
+    "Aviso de fuso horário: a data de referência internacional difere do dia local da marca."
+)
+SCHEDULE_LGPD_REQUIRED = (
+    "Esta peça exige consentimento LGPD ativo de imagem ou voz antes do agendamento."
+)
+SCHEDULE_CANNOT_CANCEL = "Este agendamento já foi finalizado e não pode ser cancelado."
+META_PUBLISH_BLOCKED_NON_PROD = (
+    "Publicações reais no Instagram estão bloqueadas fora do ambiente de produção."
+)
+FALLBACK_NOT_ELIGIBLE = (
+    "O pacote manual em arquivo compactado fica disponível automaticamente após 30 minutos de "
+    "falha ou mediante acionamento manual pela direção."
+)
+FALLBACK_ZIP_READY_TITLE = "Publicação disponível em pacote manual"
+FALLBACK_ZIP_READY_BODY = (
+    "A publicação automática não pôde ser concluída após 30 minutos. "
+    "Baixe o pacote manual com a mídia final e a legenda."
+)
+RENDER_JOB_NOT_FOUND = "Processamento de vídeo não encontrado nesta marca."
+RENDER_JOB_CANCELLED = "Processamento de vídeo cancelado com sucesso."
+HEALTH_META_EXPIRED = "A conexão com o Instagram expirou. Renove imediatamente."
+HEALTH_META_24H = "A conexão com o Instagram vence em menos de 24 horas."
+HEALTH_META_7D = "A conexão com o Instagram vence em até 7 dias."
+HEALTH_META_15D = "A conexão com o Instagram vence em até 15 dias."
+HEALTH_WORKER_STALE = (
+    "O serviço de renderização de vídeo não envia sinal de saúde há mais de 10 minutos."
+)

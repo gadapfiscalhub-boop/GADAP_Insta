@@ -576,6 +576,33 @@ def list_render_jobs(
     return repo.list_render_jobs_for_item(item_id)
 
 
+@router.post("/render-jobs/{job_id}/cancel")
+def cancel_render_job(
+    job_id: UUID,
+    brand_ctx: BrandContext = Depends(require_brand_context),
+    repo: PlatformRepository = Depends(get_repository),
+) -> dict[str, Any]:
+    _ensure_internal(brand_ctx)
+    job = repo.get_render_job(job_id)
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=msg.RENDER_JOB_NOT_FOUND
+        )
+    brand_ctx.assert_resource_brand(job["brand_profile_id"], resource_type="render_job")
+    cancelled = repo.cancel_render_job(job_id, "USER_CANCELLED")
+    assert cancelled is not None
+    repo.append_audit_log(
+        actor_user_id=brand_ctx.principal.user_id,
+        actor_role=brand_ctx.role,
+        brand_profile_id=brand_ctx.brand_profile_id,
+        action="render_job.cancelled",
+        resource_type="render_job",
+        resource_id=str(job_id),
+        metadata={"reason": "USER_CANCELLED"},
+    )
+    return cancelled
+
+
 # -- Internal Agents & Automated QA (never exposed to Client Portal) ----------
 @router.post("/items/{item_id}/agents/run", status_code=status.HTTP_201_CREATED)
 def run_agent(

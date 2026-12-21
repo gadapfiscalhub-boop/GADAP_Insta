@@ -376,3 +376,84 @@ class PostgresPlatformRepository:
             row = _row_to_dict(cur, cur.fetchone())
             assert row is not None
             return row
+
+    # -- Phase 5: Schedules, media assets, render cancellation & heartbeats -----
+    def create_schedule(self, data: dict[str, Any]) -> dict[str, Any]:
+        with self._cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO public.publication_schedules (
+                  brand_profile_id, content_item_id, scheduled_at_utc,
+                  status, idempotency_key, snapshot_hash, created_by
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                RETURNING *;
+                """,
+                (
+                    str(data["brand_profile_id"]),
+                    str(data["content_item_id"]),
+                    data["scheduled_at_utc"],
+                    data.get("status", "SCHEDULED"),
+                    data["idempotency_key"],
+                    data["snapshot_hash"],
+                    str(data["created_by"]) if data.get("created_by") else None,
+                ),
+            )
+            row = _row_to_dict(cur, cur.fetchone())
+            assert row is not None
+            return row
+
+    def get_schedule(self, schedule_id: UUID) -> dict[str, Any] | None:
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT * FROM public.publication_schedules WHERE id = %s;",
+                (str(schedule_id),),
+            )
+            return _row_to_dict(cur, cur.fetchone())
+
+    def list_schedules(self, brand_profile_id: UUID) -> list[dict[str, Any]]:
+        with self._cursor() as cur:
+            cur.execute(
+                """
+                SELECT * FROM public.publication_schedules
+                 WHERE brand_profile_id = %s
+                 ORDER BY scheduled_at_utc ASC;
+                """,
+                (str(brand_profile_id),),
+            )
+            return _rows_to_dicts(cur, cur.fetchall())
+
+    def get_render_job(self, job_id: UUID) -> dict[str, Any] | None:
+        with self._cursor() as cur:
+            cur.execute("SELECT * FROM public.render_jobs WHERE id = %s;", (str(job_id),))
+            return _row_to_dict(cur, cur.fetchone())
+
+    def cancel_render_job(self, job_id: UUID, reason: str) -> dict[str, Any] | None:
+        with self._cursor() as cur:
+            cur.execute(
+                """
+                UPDATE public.render_jobs
+                   SET status = 'CANCELLED',
+                       cancel_reason = %s,
+                       cancelled_at = now(),
+                       updated_at = now()
+                 WHERE id = %s
+                   AND status IN ('QUEUED', 'RUNNING')
+                RETURNING *;
+                """,
+                (reason, str(job_id)),
+            )
+            row = _row_to_dict(cur, cur.fetchone())
+            if row is not None:
+                return row
+            cur.execute("SELECT * FROM public.render_jobs WHERE id = %s;", (str(job_id),))
+            return _row_to_dict(cur, cur.fetchone())
+
+    def get_media_asset(self, asset_id: UUID) -> dict[str, Any] | None:
+        with self._cursor() as cur:
+            cur.execute("SELECT * FROM public.media_assets WHERE id = %s;", (str(asset_id),))
+            return _row_to_dict(cur, cur.fetchone())
+
+    def list_heartbeats(self) -> list[dict[str, Any]]:
+        with self._cursor() as cur:
+            cur.execute("SELECT * FROM public.health_heartbeats ORDER BY service_name ASC;")
+            return _rows_to_dicts(cur, cur.fetchall())

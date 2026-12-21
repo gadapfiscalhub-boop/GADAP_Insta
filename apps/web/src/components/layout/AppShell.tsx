@@ -69,6 +69,12 @@ export function AppShell({
                 Séries
               </Link>
               <Link
+                href={MODULE_COPY.calendar.path}
+                className="font-medium text-slate-600 hover:text-slate-900"
+              >
+                Calendário
+              </Link>
+              <Link
                 href={MODULE_COPY.clientsBrands.path}
                 className="font-medium text-slate-600 hover:text-slate-900"
               >

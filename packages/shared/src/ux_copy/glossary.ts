@@ -149,3 +149,20 @@ export const SERIES_COPY = {
     "O gancho final do episódio anterior foi atualizado. Revise a retomada antes de aprovar.",
   chainedOrderTitle: "Ordem encadeada de publicação",
 } as const;
+
+export const CALENDAR_COPY = {
+  pageTitle: "Calendário de Publicações",
+  pageSubtitle:
+    "Agendamento com referência internacional e exibição no fuso da marca, intervalo mínimo de 3 horas no feed, janela de silêncio, feriados e pacote manual.",
+  healthAlertsTitle: "Saúde & Alertas Proativos",
+  healthAlertsEmpty: "Nenhum alerta operacional ativo para esta marca.",
+  scheduleFormTitle: "Novo Agendamento",
+  quietHoursLabel: "Confirmo agendamento dentro da janela de silêncio (22:00 às 07:00)",
+  feedIntervalHint: "Intervalo mínimo de 3 horas entre publicações no feed (Stories são livres).",
+  holidayNotice: "Atenção: data coincide com feriado nacional.",
+  dayRolloverNotice: "Aviso: a data internacional difere do dia local da marca.",
+  fallbackActionLabel: "Gerar pacote manual",
+  fallbackPackageTitle: "Pacote Manual em Arquivo Compactado",
+  nonProdBlockNotice:
+    "Fora de produção, disparos reais no Instagram permanecem bloqueados por segurança.",
+} as const;
