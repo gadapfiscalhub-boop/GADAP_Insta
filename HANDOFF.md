@@ -6,7 +6,7 @@ Resumo vivo de retomada do projeto. Atualize este arquivo ao final de cada fase 
 
 ## Status Atual
 
-- **Última entrega:** **Fase 6 — Faturamento & Extratos (`/faturamento`), Portal do Cliente (`/portal` + 4 RPCs mascaradas `SECURITY DEFINER`), Central de Avisos (Sininho), Ajuda Contextual (`?`), Paleta de Comandos (`Ctrl+K`) e fechamento P-04 (MVP Completo: Fases 0 a 6)**.
+- **Última entrega:** **Empacotamento Python 3.12 + FFmpeg do `apps/worker` (`Dockerfile`, `.dockerignore`, `app/main.py`) + sincronização de `origin/main`** sobre o MVP Completo (Fases 0 a 6, `094fa05`).
 - **Banco Supabase ao vivo (`PostgreSQL 17.12`):** **10/10 migrações aplicadas** e registradas em `supabase_migrations.schema_migrations`, **`27/27` tabelas `public.*` com `ENABLE + FORCE ROW LEVEL SECURITY`**, **`24` funções `SECURITY DEFINER` auditadas** (17 em `app_private.*` + 7 em `app_worker.*`) e **4 RPCs mascaradas do Portal do Cliente** testadas ao vivo sob `SET LOCAL ROLE authenticated`.
 - **Fases concluídas (MVP Completo):**
   - Fase 0 — Bootstrap, governança P-01 e workflows P-03 (`e09428f`, em `origin/main`).
@@ -53,13 +53,12 @@ Resumo vivo de retomada do projeto. Atualize este arquivo ao final de cada fase 
 | `python scripts/check_secrets.py --self-test` & `check_secrets.py` | `[OK]` passed (186 files scanned) |
 | `python scripts/check_ux_writing.py --self-test` & `check_ux_writing.py` | `[OK]` passed (39 user-facing files scanned) |
 
-## Pendências Operacionais (Pós-MVP)
+## Pendências Operacionais (Ações Manuais do Usuário)
 
-1. **Confirmar `git push`** para sincronizar `origin/main` (**10 commits locais** à frente de `origin/main`; as 10 migrações já estão aplicadas e registradas em `schema_migrations`).
-2. **Stack nativa de mídia em produção:** usar container Python 3.12 com `ffmpeg`/`ffprobe` e `apps/worker/requirements-media.txt` (no host Windows Python 3.14, `health_check.py` reporta `DEGRADED` até instalação dos binários).
-3. **Credenciais externas opcionais e Cloudflare CLI:** autenticar `pnpm run cf -- auth login` e preencher `R2_*`, `META_*`, OAuth Drive/OneDrive e driver de e-mail real quando for promover para `staging`/`production`.
-4. **Rotação recomendada de segredos Supabase:** rotacionar senha do PostgreSQL e secret key no painel Supabase antes da entrada em produção (já sinalizado anteriormente).
+1. **Autenticar Cloudflare CLI e configurar provedores externos:** executar `pnpm run cf -- auth login` e preencher `R2_*`, `META_*`, OAuth Drive/OneDrive e driver de e-mail real ao promover para `staging`/`production`.
+2. **Rotação recomendada de segredos Supabase:** rotacionar senha do PostgreSQL e secret key no painel Supabase antes da entrada em produção (já sinalizado anteriormente).
+3. **Publicar imagem do worker em produção:** fazer build de `apps/worker/Dockerfile` (`python:3.12-slim` + `ffmpeg` + `requirements-media.txt`) no ambiente de destino (`APP_ENV=staging` → `production`).
 
 ## Próximo Passo Recomendado
 
-Com todas as Fases **0 a 6** concluídas e auditadas pelos gates P-04, os próximos passos são exclusivamente operacionais: revisar/autorizar `git push`, conectar provedores externos (`R2`, `Meta`, e-mail), empacotar o worker em container Python 3.12 com `ffmpeg` e rodar homologação (`APP_ENV=staging`) antes de liberar `production`.
+Com o repositório sincronizado em `origin/main` e o `Dockerfile` Python 3.12 + FFmpeg pronto, executar a homologação (`APP_ENV=staging`) com os provedores externos reais configurados e rotacionar as credenciais do Supabase antes de ativar `production`.
